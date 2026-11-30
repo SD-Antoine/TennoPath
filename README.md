@@ -92,3 +92,7 @@ L'application s'appelait « Compagnon Warframe ». Au premier lancement, TennoPa
 - Compagnons : PV, boucliers et armure × mods, réduction de dégâts armure / (armure + 300) ; les préceptes ne sont pas chiffrés ; MOA et molosses : 350 / 350 / 350 dans le simulateur ; dans l'arsenal, le noyau et le support réellement montés sont pris en compte. Les griffes des bêtes ne sont pas encore simulées.
 
 Fichiers personnels : `user/` (configuration, profil, inventaire, builds, liste à faire, thème, emblème du tableau de bord, image d'arrière-plan, réglages de l'application de bureau) — dans `%APPDATA%\TennoPath` pour l'application installée. Les cartes de mods gardent les couleurs de rareté du jeu, quel que soit le thème. Cache : `data/`.
+
+## Licence
+
+Code source sous licence MIT, © 2026 Solla (fichier [LICENSE](LICENSE)). Warframe et Digital Extremes sont des marques de Digital Extremes Ltd. ; les noms, images et données du jeu restent la propriété de Digital Extremes Ltd. et ne sont pas couverts par cette licence. Les données et icônes téléchargées par l'application gardent les licences de leurs sources (voir Paramètres › À propos › Licences et crédits).
