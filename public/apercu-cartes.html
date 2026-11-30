@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aperçu des cadres de mods</title>
+<link rel="stylesheet" href="/css/style.css">
+<style>
+  body { padding: 24px; }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  .gallery { display: flex; flex-wrap: wrap; gap: 26px 22px; align-items: flex-end; margin: 14px 0 6px; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 176px; }
+  .cell .lbl { font-weight: 600; text-align: center; }
+  .cell .rule { font-size: 11.5px; color: var(--muted); text-align: center; line-height: 1.3; }
+  .compare { display: flex; gap: 28px; align-items: flex-end; flex-wrap: wrap; }
+  .compare .cell { width: auto; }
+  .sizes { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; }
+
+  /* ===== Proposition : carte de mod v2 ===================================== */
+  .mc2 {
+    --w: 170px; --bw: 3px;
+    --b1: #5a3a1e; --b2: #b07a45; --hl: #f1c38c; --acc: #7fdcff;
+    --cut: polygon(9% 0, 91% 0, 100% 5.5%, 100% 94.5%, 91% 100%, 9% 100%, 0 94.5%, 0 5.5%);
+    position: relative; width: var(--w); aspect-ratio: 310 / 453; flex: none;
+    font: calc(var(--w) / 12.5) / 1.18 "Segoe UI", system-ui, sans-serif; color: #fff;
+    filter: drop-shadow(0 3px 5px rgba(0,0,0,.45));
+  }
+  .mc2 .edge { position: absolute; inset: 0; clip-path: var(--cut);
+    background: linear-gradient(158deg, var(--hl) 0%, var(--b2) 14%, var(--b1) 46%, var(--b2) 78%, var(--hl) 100%); }
+  .mc2 .in { position: absolute; inset: var(--bw); clip-path: var(--cut); background: #0a0c11; overflow: hidden;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hl) 45%, transparent); }
+  .mc2 .art { position: absolute; inset: 0; }
+  .mc2 .art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; display: block; }
+  .mc2 .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,8,12,0) 36%, rgba(6,8,12,.78) 54%, rgba(6,8,12,.96) 68%, rgba(6,8,12,.98) 100%); }
+  .mc2 .drain { position: absolute; top: 3.6%; right: 7%; z-index: 2; display: flex; align-items: center; gap: .18em;
+    font-weight: 700; font-size: .78em; padding: .08em .38em; border-radius: 3px;
+    background: rgba(8,10,14,.88); border: 1px solid var(--b2); text-shadow: 0 1px 2px #000; }
+  .mc2 .drain svg { width: 1em; height: 1em; }
+  .mc2 .body { position: absolute; left: 6%; right: 6%; bottom: 3.2%; top: 26%; z-index: 1; justify-content: flex-end;
+    display: flex; flex-direction: column; align-items: center; text-align: center; gap: .22em; }
+  .mc2 .name { font-weight: 600; font-size: 1.08em; line-height: 1.12; text-shadow: 0 1px 3px #000; }
+  .mc2 .stats { font-size: .74em; color: #eef1f6; text-shadow: 0 1px 2px #000; }
+  .mc2 .setbar { display: flex; gap: 2px; width: 76%; margin: .15em 0 .05em; }
+  .mc2 .setbar i { flex: 1; height: .42em; border: 1px solid rgba(255,255,255,.55); }
+  .mc2 .setbar i.on { background: rgba(255,255,255,.85); }
+  .mc2 .setbonus { font-size: .66em; color: #dfe3ea; text-shadow: 0 1px 2px #000; }
+  .mc2 .plaque { margin-top: .35em; width: 88%; padding: 1px; background: var(--b2);
+    clip-path: polygon(5% 0, 95% 0, 100% 50%, 95% 100%, 5% 100%, 0 50%); }
+  .mc2 .plaque span { display: block; background: linear-gradient(#171a21, #0a0c10); font-size: .6em; font-weight: 700;
+    letter-spacing: .14em; text-transform: uppercase; padding: .28em 0 .24em;
+    clip-path: polygon(5% 0, 95% 0, 100% 50%, 95% 100%, 5% 100%, 0 50%); }
+  .mc2 .rank { display: flex; gap: .16em; justify-content: center; min-height: .3em; }
+  .mc2 .rank i { width: .58em; height: .2em; border-radius: 1px; background: rgba(127,220,255,.22); }
+  .mc2 .rank i.on { background: var(--acc); box-shadow: 0 0 .3em var(--acc); }
+  .mc2 .orn { position: absolute; z-index: 3; pointer-events: none; }
+  .mc2 .orn.top { top: -4.2%; left: 50%; transform: translateX(-50%); width: 34%; }
+  .mc2 .orn.tl, .mc2 .orn.tr { top: -1.5%; width: 22%; }
+  .mc2 .orn.tl { left: -2%; } .mc2 .orn.tr { right: -2%; transform: scaleX(-1); }
+  .mc2 .orn.bl, .mc2 .orn.br { bottom: -1.5%; width: 20%; }
+  .mc2 .orn.bl { left: -2%; transform: scaleY(-1); } .mc2 .orn.br { right: -2%; transform: scale(-1, -1); }
+
+  /* Raretés */
+  .mc2.f-uncommon { --b1: #4b525a; --b2: #a9b2bb; --hl: #f5f9fc; }
+  .mc2.f-rare { --b1: #6a4810; --b2: #d4a645; --hl: #ffeaa8; }
+  .mc2.f-legendary { --b1: #75848e; --b2: #d6e4ea; --hl: #ffffff; }
+  .mc2.f-legendary .in { box-shadow: inset 0 0 0 1px #fff, inset 0 0 .9em rgba(140,225,255,.45); }
+  /* Galvanisé : acier bleuté, illustration encadrée, couronne en haut */
+  .mc2.f-galvanized { --b1: #222b37; --b2: #7d91ab; --hl: #e3edf8; --bw: 4px; }
+  .mc2.f-galvanized .in { background: linear-gradient(#1a2029, #0b0e13); }
+  .mc2.f-galvanized .art { inset: 6% 6% auto 6%; height: 44%; border: 1px solid #93a8c2; box-shadow: 0 0 0 2px #10151c; }
+  .mc2.f-galvanized .shade { background: linear-gradient(180deg, rgba(10,13,18,0) 40%, rgba(10,13,18,.9) 52%, #0b0e13 60%); }
+
+  /* Amalgame : argent clair, liserés turquoise, volutes aux coins */
+  .mc2.f-amalgam { --b1: #6b7984; --b2: #d2dbe1; --hl: #ffffff; }
+  .mc2.f-amalgam .in { box-shadow: inset 0 0 0 1px #5fe3d3, inset 0 0 .8em rgba(80,230,210,.35); }
+  /* Archonte : rouge braise et or, flammes en haut */
+  .mc2.f-archon { --b1: #5a0f09; --b2: #d4461d; --hl: #ffc66a; --bw: 4px; }
+  .mc2.f-archon .in { box-shadow: inset 0 0 0 1px #ffb15a, inset 0 0 1em rgba(255,110,40,.35); }
+  /* Umbra : gris acier turquoise, emblème sombre */
+  .mc2.f-umbra { --b1: #3c5051; --b2: #a8c2c1; --hl: #f3fbfa; }
+  /* Atypique : bords déchirés, illustration en noir et blanc */
+  .mc2.f-peculiar { --b1: #2e2e2e; --b2: #c9c9c9; --hl: #ffffff;
+    --cut: polygon(3% 2%, 12% 0, 22% 1.6%, 33% 0, 46% 1.2%, 58% 0, 70% 1.8%, 82% 0, 93% 1.4%, 99% 0, 100% 9%, 98.4% 20%, 100% 33%, 98.2% 47%, 100% 61%, 98.6% 75%, 100% 88%, 98% 98%, 88% 100%, 76% 98.4%, 63% 100%, 50% 98.2%, 37% 100%, 24% 98.6%, 12% 100%, 2% 98%, 0 87%, 1.6% 74%, 0 60%, 1.8% 46%, 0 32%, 1.4% 18%, 0 7%); }
+  .mc2.f-peculiar .art img { filter: grayscale(1) contrast(1.1); }
+  /* Riven : violet lumineux, coins ornés */
+  .mc2.f-riven { --b1: #36135f; --b2: #a56cf2; --hl: #f0dcff; --acc: #d7b4ff; filter: drop-shadow(0 0 7px rgba(170,100,255,.65)) drop-shadow(0 3px 5px rgba(0,0,0,.45)); }
+  .mc2.f-riven .in { background: radial-gradient(90% 60% at 50% 32%, #4a2290, #170a2b 70%); box-shadow: inset 0 0 0 1px #d8b6ff, inset 0 0 1.2em rgba(180,110,255,.5); }
+  .mc2.f-riven .art img { object-fit: contain; padding: 14% 14% 50%; }
+  /* Requiem / Tomes : fond sarcelle sombre, bordure or en nid d'abeille */
+  .mc2.f-requiem { --b1: #6c4a10; --b2: #d9ae4b; --hl: #ffe8a3; --bw: 5px; }
+  .mc2.f-requiem .edge { background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='10.4' viewBox='0 0 12 10.4'%3E%3Cpath d='M3 0h6l3 5.2-3 5.2H3L0 5.2z' fill='none' stroke='%23ffe39a' stroke-width='1' opacity='.75'/%3E%3C/svg%3E") 0 0 / 9px auto,
+      linear-gradient(158deg, var(--hl) 0%, var(--b2) 14%, var(--b1) 46%, var(--b2) 78%, var(--hl) 100%); }
+  .mc2.f-requiem .in { background: radial-gradient(100% 70% at 50% 30%, #143b3f, #071416 75%); box-shadow: inset 0 0 0 1px #f3cf73; }
+  .mc2.f-requiem .art img { object-fit: contain; padding: 12% 18% 50%; filter: drop-shadow(0 0 6px rgba(90,230,230,.7)); }
+
+  /* Tailles */
+  .mc2.sz-sm { --w: 118px; }
+  .mc2.sz-xs { --w: 36px; filter: none; }
+  .mc2.sz-xs .body, .mc2.sz-xs .orn, .mc2.sz-xs .shade { display: none; }
+  .mc2.sz-xs .drain { font-size: 7px; padding: 0 2px; top: 2px; right: 4px; }
+  .mc2.sz-xs { --bw: 1.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Aperçu : cadres de mods façon jeu</h1>
+  <p class="muted">Proposition à valider. Rien n'est encore modifié dans l'application. Les illustrations sont celles du jeu ; les cadres sont redessinés d'après les cartes du jeu (couleurs, ornements, matières).</p>
+
+  <h2 style="margin-top:22px">Cadres de rareté (nouvelle mise en page)</h2>
+  <p class="muted">Illustration sur toute la carte comme en jeu, nom et effets en blanc, bandeau du type (FUSIL, WARFRAME…), rangs en barrettes bleues.</p>
+  <div class="gallery" id="rarity"></div>
+
+  <h2 style="margin-top:26px">Cadres spéciaux</h2>
+  <div class="gallery" id="special"></div>
+
+  <h2 style="margin-top:26px">Comparaison avec la carte actuelle</h2>
+  <div class="compare" id="compare"></div>
+
+  <h2 style="margin-top:26px">Tailles utilisées dans l'application</h2>
+  <p class="muted">Simulateur (moyenne), liste de choix et inventaire (miniature, aperçu agrandi au survol).</p>
+  <div class="sizes" id="sizes"></div>
+</div>
+
+<script type="module">
+import { polIcon, esc } from '/js/ui.js';
+import { modCard } from '/js/modcard.js';
+
+const IMG = (n) => 'https://cdn.warframestat.us/img/' + encodeURIComponent(n);
+
+// Ornements (dessins originaux, inspirés des cartes du jeu)
+const ORN = {
+  crown: (c1, c2) => `<svg class="orn top" viewBox="0 0 60 22"><path d="M4 21 L10 9 L17 15 L23 3 L30 11 L37 3 L43 15 L50 9 L56 21 Z" fill="${c1}" stroke="${c2}" stroke-width="1.2"/><circle cx="30" cy="15" r="2.4" fill="${c2}"/></svg>`,
+  crest: (c1, c2) => `<svg class="orn top" viewBox="0 0 60 26"><path d="M30 2 L38 7 L52 4 L46 13 L52 22 L38 19 L30 25 L22 19 L8 22 L14 13 L8 4 L22 7 Z" fill="${c1}" stroke="${c2}" stroke-width="1.3"/><path d="M30 8 L35 13 L30 19 L25 13 Z" fill="${c2}"/></svg>`,
+  umbra: () => `<svg class="orn top" viewBox="0 0 64 26"><path d="M32 3 C36 9 44 9 60 6 C52 12 46 16 38 17 C36 21 34 23 32 25 C30 23 28 21 26 17 C18 16 12 12 4 6 C20 9 28 9 32 3 Z" fill="#1b2324" stroke="#cfe3e2" stroke-width="1.2"/><circle cx="32" cy="13" r="3" fill="#cfe3e2"/></svg>`,
+  flames: () => `<svg class="orn top" viewBox="0 0 64 24"><path d="M6 23 C10 15 12 12 14 6 C16 12 19 14 21 10 C23 14 26 8 27 2 C30 8 31 9 32 4 C33 9 34 8 37 2 C38 8 41 14 43 10 C45 14 48 12 50 6 C52 12 54 15 58 23 Z" fill="#7a1a0c" stroke="#ffb35a" stroke-width="1.2"/><path d="M26 23 C28 17 30 15 32 11 C34 15 36 17 38 23 Z" fill="#ffb35a"/></svg>`,
+  curl: () => `<svg class="orn tl" viewBox="0 0 40 30"><path d="M3 28 C3 12 12 4 28 3 C20 7 15 12 14 19 C19 13 26 12 33 15 C25 16 20 21 18 28" fill="none" stroke="#5fe3d3" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+  rivenCorner: () => `<svg viewBox="0 0 40 30"><path d="M2 28 L2 8 L10 2 L32 2 M2 18 C8 18 12 14 12 6" fill="none" stroke="#e3c6ff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="6" r="2" fill="#e3c6ff"/></svg>`,
+};
+
+function card(m, o = {}) {
+  const max = m.max ?? 0;
+  const rank = o.rank ?? max;
+  const size = o.size || 'md';
+  const drain = m.drain == null ? '' : (m.special ? '+' : '') + (Math.abs(m.drain) + rank);
+  const rankBar = max > 0 ? `<div class="rank">${Array.from({ length: max }, (_, i) => `<i class="${i < rank ? 'on' : ''}"></i>`).join('')}</div>` : '<div class="rank"></div>';
+  const set = m.set ? `<div class="setbar">${Array.from({ length: m.set.size }, (_, i) => `<i class="${i < m.set.have ? 'on' : ''}"></i>`).join('')}</div><div class="setbonus">${esc(m.set.bonus)}</div>` : '';
+  let orn = '';
+  if (m.frame === 'galvanized') orn = ORN.crown('#2a3442', '#c9d8ea');
+  if (m.frame === 'archon') orn = ORN.flames();
+  if (m.frame === 'umbra') orn = ORN.umbra();
+  if (m.frame === 'amalgam') orn = ORN.curl() + ORN.curl().replace('orn tl', 'orn tr');
+  if (m.frame === 'riven') orn = ['tl', 'tr', 'bl', 'br'].map((p) => ORN.rivenCorner().replace('<svg ', `<svg class="orn ${p}" `)).join('');
+  if (m.set && m.frame !== 'umbra') orn = ORN.crest(m.rar === 'uncommon' ? '#3c4249' : '#4a3020', m.rar === 'uncommon' ? '#e9eef3' : '#f1c38c');
+  return `<div class="mc2 f-${m.frame || m.rar} sz-${size}">
+    <div class="edge"></div>
+    <div class="in">
+      <div class="art"><img src="${IMG(m.img)}" alt="" loading="lazy" onerror="this.remove()"></div>
+      <div class="shade"></div>
+      ${drain !== '' || m.pol ? `<div class="drain">${drain}${m.pol ? polIcon(m.pol, 12) : ''}</div>` : ''}
+      <div class="body">
+        <div class="name">${esc(m.name)}</div>
+        <div class="stats">${m.stats.map(esc).join('<br>')}</div>
+        ${set}
+        <div class="plaque"><span>${esc(m.set ? 'Ensemble : ' + m.type : m.type)}</span></div>
+        ${rankBar}
+      </div>
+    </div>
+    ${orn}
+  </div>`;
+}
+
+const MODS = {
+  common: { name: 'Frappe Tendue', img: 'RifleCritChanceMod.jpg', rar: 'common', pol: 'madurai', drain: 4, max: 5, type: 'Fusil', stats: ['+150% de Chances de Critique'] },
+  uncommon: { name: 'Allonge', img: 'AbilityRangeMod.jpg', rar: 'uncommon', pol: 'naramon', drain: 4, max: 5, type: 'Warframe', stats: ['+45% Portée de Pouvoir'] },
+  rare: { name: 'Chambre Divisée', img: 'RifleFireIterationsMod.jpg', rar: 'rare', pol: 'madurai', drain: 10, max: 5, type: 'Fusil', stats: ['+90% de Tir Multiple'] },
+  legendary: { name: 'Continuité Accrue', img: 'AbilityDurationMod.jpg', rar: 'legendary', pol: 'madurai', drain: 4, max: 10, type: 'Warframe', stats: ['+55% Durée de Pouvoir'] },
+  galvanized: { name: 'Chambre Galvanisée', img: 'WeaponFireIterationsSPModMods.jpg', rar: 'rare', frame: 'galvanized', pol: 'madurai', drain: 6, max: 10, type: 'Fusil', stats: ['+80% de Tir Multiple', 'Sur Élimination : +30% de Tir Multiple pendant 20 s. Cumulable jusqu\'à 5×.'] },
+  amalgam: { name: 'Dentelure Amalgame', img: 'SerratedRush.jpg', rar: 'rare', frame: 'amalgam', pol: 'madurai', drain: 6, max: 10, type: 'Fusil', stats: ['+155% de Dégâts', '+25% Vitesse de Sprint'] },
+  archon: { name: 'Vitalité Archonte', img: 'KahlAvatarHealthMaxMod.jpg', rar: 'legendary', frame: 'archon', pol: 'vazarin', drain: 6, max: 10, type: 'Warframe', stats: ['+100% de Santé', 'Les effets de statut de Feu des pouvoirs s\'appliquent deux fois.'] },
+  umbra: { name: 'Vitalité Umbra', img: 'WarframeUmbraModA.jpg', rar: 'legendary', frame: 'umbra', pol: 'umbra', drain: 6, max: 10, type: 'Warframe', stats: ['+100% de Santé', '+11% de Résistance aux Dégâts Tau'], set: { size: 3, have: 1, bonus: 'Renforce les mods de cet ensemble' } },
+  setA: { name: 'Message de l\'Augure', img: 'AugurMessage.jpg', rar: 'common', pol: 'naramon', drain: 2, max: 5, type: 'Warframe', stats: ['+24% Durée de Pouvoir'], set: { size: 6, have: 1, bonus: '40 % de l\'énergie dépensée en pouvoirs est convertie en boucliers.' } },
+  setG: { name: 'Puissance du Gladiateur', img: 'GladiatorMight.jpg', rar: 'uncommon', pol: 'madurai', drain: 4, max: 5, type: 'Mêlée', stats: ['+60% de Dégâts Critiques'], set: { size: 6, have: 1, bonus: '+10% de Chances de Critique en mêlée par multiplicateur de combo.' } },
+  peculiar: { name: 'Floraison Atypique', img: 'FlowerPowerMod.jpg', rar: 'uncommon', frame: 'peculiar', pol: 'naramon', drain: 2, max: 5, type: 'Warframe', stats: ['Les coups critiques font pousser des fleurs dans les blessures.'] },
+  riven: { name: 'Mod Riven de Fusil', img: 'OmegaMod.png', rar: 'riven', frame: 'riven', pol: null, drain: null, max: 0, type: '???', stats: ['Équipez ce Riven pour révéler son défi.'] },
+  requiem: { name: 'Cantique de Jahu', img: 'ImmortalRuneForm.png', rar: 'rare', frame: 'requiem', pol: 'madurai', drain: 4, max: 3, type: 'Tome', stats: ['Éliminer des ennemis réduit l\'armure et les boucliers des ennemis proches de 5 %.'] },
+};
+
+const cell = (m, label, rule, o) => `<div class="cell">${card(m, o)}<div class="lbl">${label}</div><div class="rule">${rule}</div></div>`;
+
+document.getElementById('rarity').innerHTML = [
+  cell(MODS.common, 'Commun', 'bronze'),
+  cell(MODS.uncommon, 'Peu commun', 'argent'),
+  cell(MODS.rare, 'Rare', 'or'),
+  cell(MODS.legendary, 'Légendaire', 'platine (mods Primed)'),
+].join('');
+
+document.getElementById('special').innerHTML = [
+  cell(MODS.galvanized, 'Galvanisé', 'acier bleuté, illustration encadrée, couronne — tous les mods Galvanisés'),
+  cell(MODS.amalgam, 'Amalgame', 'argent et turquoise, volutes sentientes — les 9 mods Amalgame'),
+  cell(MODS.archon, 'Archonte', 'braise et or, flammes — Vitalité, Flux, Continuité, Intensité, Allonge Archonte'),
+  cell(MODS.umbra, 'Umbra', 'acier turquoise, emblème Umbra, barre d\'ensemble — les 3 mods Umbra'),
+  cell(MODS.setA, 'Ensemble (commun)', 'cadre de la rareté + écusson d\'ensemble, bonus et barre de progression — Augure, Vigilant, Mecha…'),
+  cell(MODS.setG, 'Ensemble (peu commun)', 'idem — Gladiateur, Chasseur, Tek, Synth…'),
+  cell(MODS.peculiar, 'Atypique', 'bords déchirés, image en noir et blanc — les 4 mods Atypiques'),
+  cell(MODS.riven, 'Riven', 'violet lumineux, coins ornés — Rivens non révélés et révélés'),
+  cell(MODS.requiem, 'Requiem et Tomes', 'fond sarcelle, bordure or en nid d\'abeille — mods Requiem (Lohk, Xata…) et Tomes'),
+].join('');
+
+const cur = { id: 'x', name: 'Chambre Galvanisée', img: 'WeaponFireIterationsSPModMods.jpg', rar: 'Rare', pol: 'madurai', drain: 6, max: 10, desc: MODS.galvanized.stats };
+document.getElementById('compare').innerHTML = `
+  <div class="cell">${modCard(cur, { size: 'md' })}<div class="lbl">Actuelle</div></div>
+  <div class="cell">${card(MODS.galvanized)}<div class="lbl">Proposée</div></div>
+  <div class="cell">${modCard({ ...cur, name: 'Allonge', img: 'AbilityRangeMod.jpg', rar: 'Uncommon', pol: 'naramon', drain: 4, max: 5, desc: MODS.uncommon.stats }, { size: 'md' })}<div class="lbl">Actuelle</div></div>
+  <div class="cell">${card(MODS.uncommon)}<div class="lbl">Proposée</div></div>`;
+
+document.getElementById('sizes').innerHTML = `
+  ${card(MODS.archon)}
+  ${card(MODS.archon, { size: 'sm', rank: 6 })}
+  ${card(MODS.archon, { size: 'xs', rank: 3 })}
+  ${card(MODS.riven, { size: 'xs' })}
+  ${card(MODS.galvanized, { size: 'xs' })}
+  ${card(MODS.peculiar, { size: 'xs' })}`;
+</script>
+</body>
+</html>

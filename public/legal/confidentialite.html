@@ -1,0 +1,57 @@
+<h1>Politique de confidentialité</h1>
+<p class="legal-date">Dernière mise à jour : {{DATE}} · {{APP}} version {{VERSION}}</p>
+
+<h2>En bref</h2>
+<ul>
+  <li>{{APP}} fonctionne sur votre ordinateur. <strong>L'éditeur ne reçoit aucune de vos données</strong> : pas de compte à créer, pas de statistiques d'utilisation, pas de publicité, pas de traceur, pas de cookie publicitaire.</li>
+  <li>Vos données (identifiant de compte Warframe, inventaire, builds, réglages…) restent dans un dossier de votre ordinateur.</li>
+  <li>L'application contacte uniquement les services nécessaires à son fonctionnement (serveurs de Warframe, warframe.market, sources des données du jeu), listés ci-dessous.</li>
+</ul>
+
+<h2>1. Qui est responsable ?</h2>
+<p>L'application est éditée par {{EDITEUR}}{{#CONTACT}} (contact : {{CONTACT}}){{/CONTACT}}. Les traitements décrits ici ont lieu sur votre appareil, à votre initiative : l'éditeur n'a accès ni à votre ordinateur ni à vos données et ne les reçoit à aucun moment.</p>
+
+<h2>2. Données enregistrées sur votre ordinateur</h2>
+<p>Selon les fonctions que vous utilisez, l'application enregistre dans son dossier de données ({{DOSSIER}}) :</p>
+<ul>
+  <li>votre identifiant de compte Warframe (24 caractères) et le profil public correspondant (pseudo, rang de maîtrise, statistiques, progression) ;</li>
+  <li>votre inventaire, si vous le synchronisez depuis le jeu (méthode 2) ;</li>
+  <li>vos builds, votre liste « À faire », vos réglages, votre thème et les images que vous choisissez (emblème, arrière-plan) ;</li>
+  <li>un cache des données publiques du jeu, des prix de warframe.market et des icônes ;</li>
+  <li>un journal technique (fichier <code>logs/app.log</code>) servant à diagnostiquer les erreurs. Il n'est envoyé à personne ; vous pouvez le joindre vous-même à un signalement de problème.</li>
+</ul>
+<p>Le <strong>jeton de session</strong> du jeu (méthode 2, uniquement si vous l'autorisez dans Paramètres › Liaison au jeu) est lu dans la mémoire du jeu, gardé en mémoire vive et <strong>n'est jamais écrit sur le disque</strong>. Votre mot de passe n'est jamais demandé ni lu.</p>
+
+<h2>3. Services contactés par l'application</h2>
+<p>Comme pour toute connexion à Internet, chaque service ci-dessous reçoit votre adresse IP et l'identifiant technique de l'application (« TennoPath/1.0 »). Ces services traitent ces informations selon leurs propres politiques de confidentialité.</p>
+<table>
+  <thead><tr><th>Service</th><th>Ce qui est envoyé</th><th>Pourquoi</th></tr></thead>
+  <tbody>
+    <tr><td>Digital Extremes (api.warframe.com)</td><td>Votre identifiant de compte</td><td>Charger votre profil public (méthode 1)</td></tr>
+    <tr><td>Digital Extremes (api.warframe.com, mobile.warframe.com)</td><td>Votre identifiant de compte et le jeton de session du jeu</td><td>Télécharger votre inventaire (méthode 2, avec votre autorisation)</td></tr>
+    <tr><td>warframe.market (api.warframe.market)</td><td>Le nom des objets dont vous consultez le prix</td><td>Afficher les prix et les ventes récentes</td></tr>
+    <tr><td>GitHub (raw.githubusercontent.com) et warframestat.us (drops, cdn)</td><td>Aucune donnée personnelle</td><td>Télécharger les données publiques du jeu, les tables de drop et les images</td></tr>
+    <tr><td>Wiki officiel de Warframe (wiki.warframe.com) et browse.wf</td><td>Aucune donnée personnelle</td><td>Télécharger des données complémentaires et les icônes du jeu</td></tr>
+  </tbody>
+</table>
+<p>Les liens externes (sources, pages de warframe.market, bouton « Me soutenir ») s'ouvrent dans votre navigateur. Les sites ouverts, dont la plateforme de dons, appliquent leurs propres conditions et politiques de confidentialité ; un don y est traité par cette plateforme, pas par l'application.</p>
+
+<h2>4. Sécurité</h2>
+<p>L'application utilise un serveur local qui n'écoute que sur votre ordinateur (adresse 127.0.0.1) et refuse les requêtes venant d'autres sites web. Les échanges avec les services listés ci-dessus sont chiffrés (HTTPS).</p>
+
+<h2>5. Durée de conservation et suppression</h2>
+<p>Les données restent sur votre ordinateur tant que vous ne les supprimez pas. Vous pouvez à tout moment :</p>
+<ul>
+  <li>supprimer l'inventaire enregistré (Paramètres › Données de jeu › Options avancées), retirer vos images (emblème, arrière-plan) ou effacer votre identifiant de compte ;</li>
+  <li>ouvrir le dossier de données (Paramètres › Application) et le supprimer entièrement ;</li>
+  <li>désinstaller l'application (le dossier de données est conservé par défaut pour ne pas perdre vos réglages : supprimez-le ensuite si vous le souhaitez).</li>
+</ul>
+
+<h2>6. Vos droits</h2>
+<p>L'éditeur ne détenant aucune donnée vous concernant, il n'a rien à vous communiquer, rectifier ou effacer : vous gardez la maîtrise complète des fichiers sur votre ordinateur. Pour les données traitées par les services tiers (Digital Extremes, warframe.market…), adressez-vous à eux.{{#CONTACT}} Pour toute question sur cette politique : {{CONTACT}}.{{/CONTACT}} Vous pouvez aussi introduire une réclamation auprès de la CNIL (<a href="https://www.cnil.fr" target="_blank" rel="noopener">cnil.fr</a>) ou de l'autorité de protection des données de votre pays.</p>
+
+<h2>7. Mineurs</h2>
+<p>L'application ne collecte aucune donnée et ne contient ni publicité ni achat intégré. L'utilisation de Warframe et de ses services reste soumise aux conditions d'âge fixées par Digital Extremes.</p>
+
+<h2>8. Modifications</h2>
+<p>Cette politique peut évoluer, notamment si de nouvelles fonctions sont ajoutées. La date de mise à jour figure en haut de la page ; les changements importants sont signalés dans les notes de version.</p>

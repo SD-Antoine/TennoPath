@@ -1,0 +1,70 @@
+export const OFFLINE_MSG = "Le serveur local de l'appli ne répond pas : la fenêtre « TennoPath » (ouverte par Lancer.bat) a probablement été fermée. Relancez Lancer.bat, puis réessayez.";
+
+// raw : fichier envoyé tel quel (image), avec son type MIME.
+async function req(method, url, body, raw = null) {
+  let res;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: raw ? { 'Content-Type': raw.type || 'application/octet-stream' } : body ? { 'Content-Type': 'application/json' } : {},
+      body: raw || (body ? JSON.stringify(body) : undefined),
+    });
+  } catch {
+    // Le navigateur n'a pas pu joindre le serveur (arrêté, ou redémarrage en cours).
+    const err = new Error(OFFLINE_MSG);
+    err.offline = true;
+    throw err;
+  }
+  const txt = await res.text();
+  let json = null;
+  try {
+    json = txt ? JSON.parse(txt) : null;
+  } catch {
+    json = { error: txt };
+  }
+  if (!res.ok) {
+    const err = new Error(json?.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    err.body = json;
+    throw err;
+  }
+  return json;
+}
+
+export const api = {
+  status: () => req('GET', '/api/status'),
+  bundle: () => req('GET', '/api/bundle'),
+  refreshData: () => req('POST', '/api/data/refresh'),
+  detect: () => req('GET', '/api/game/detect'),
+  config: () => req('GET', '/api/config'),
+  saveConfig: (patch) => req('POST', '/api/config', patch),
+  profile: (refresh = false) => req('GET', '/api/profile' + (refresh ? '?refresh=1' : '')),
+  inventory: () => req('GET', '/api/inventory'),
+  importInventory: (json) => req('POST', '/api/inventory', json),
+  clearInventory: () => req('DELETE', '/api/inventory'),
+  syncGame: () => req('POST', '/api/game/sync'),
+  prices: (slugs, force = false) => req('POST', '/api/market/prices', { slugs, force }),
+  cachedPrices: (slugs) => req('POST', '/api/market/cached', { slugs }),
+  drops: (item) => req('GET', '/api/drops?item=' + encodeURIComponent(item)),
+  collection: () => req('GET', '/api/collection'),
+  todos: () => req('GET', '/api/todos'),
+  saveTodo: (t) => req('POST', '/api/todos', t),
+  deleteTodo: (id) => req('DELETE', '/api/todos?id=' + encodeURIComponent(id)),
+  reorderTodos: (ids) => req('POST', '/api/todos/reorder', { ids }),
+  live: () => req('GET', '/api/live'),
+  overlayStart: () => req('POST', '/api/overlay/start'),
+  overlayStop: () => req('POST', '/api/overlay/stop'),
+  overlayConfig: (patch) => req('POST', '/api/overlay/config', patch),
+  identity: () => req('GET', '/api/identity'),
+  dashboard: () => req('GET', '/api/dashboard'),
+  desktop: () => req('GET', '/api/desktop'),
+  saveDesktop: (patch) => req('POST', '/api/desktop', patch),
+  openDataFolder: () => req('POST', '/api/desktop/open-data'),
+  theme: () => req('GET', '/api/theme'),
+  saveTheme: (t) => req('POST', '/api/theme', t),
+  uploadImage: (slot, file) => req('PUT', '/api/custom-image?slot=' + encodeURIComponent(slot), null, file),
+  deleteImage: (slot) => req('DELETE', '/api/custom-image?slot=' + encodeURIComponent(slot)),
+  builds: () => req('GET', '/api/builds'),
+  saveBuild: (b) => req('POST', '/api/builds', b),
+  deleteBuild: (id) => req('DELETE', '/api/builds?id=' + encodeURIComponent(id)),
+};

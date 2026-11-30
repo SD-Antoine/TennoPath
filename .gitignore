@@ -1,0 +1,12 @@
+# Outils et résultats de compilation
+node_modules/
+dist/
+server/native/bin/
+
+# Réglages locaux de l'éditeur de code
+.claude/
+
+# Données personnelles et cache (jamais publiés)
+user/
+data/
+*.log

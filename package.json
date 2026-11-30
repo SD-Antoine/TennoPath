@@ -1,0 +1,91 @@
+{
+  "name": "tennopath",
+  "version": "1.0.0",
+  "description": "TennoPath: unofficial companion app for Warframe (inventory and prices, build simulator, missions, farming, goals, overlays). French and English.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server/server.js",
+    "app": "electron .",
+    "icon": "electron scripts/make-icon.mjs",
+    "native": "node scripts/compile-native.mjs",
+    "dist": "node scripts/compile-native.mjs && electron-builder --win --x64",
+    "pack": "node scripts/compile-native.mjs && electron-builder --win --x64 --dir"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "TennoPath",
+  "main": "electron/main.js",
+  "license": "MIT",
+  "author": {
+    "name": "Solla"
+  },
+  "homepage": "https://github.com/SD-Antoine/TennoPath",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SD-Antoine/TennoPath.git"
+  },
+  "build": {
+    "appId": "app.tennopath",
+    "productName": "TennoPath",
+    "copyright": "Copyright (c) 2026 Solla. Code under the MIT license. Warframe is a trademark of Digital Extremes Ltd. Unofficial app.",
+    "asar": false,
+    "directories": {
+      "output": "dist",
+      "buildResources": "electron/assets"
+    },
+    "files": [
+      "package.json",
+      "LICENSE",
+      "electron/**/*",
+      "public/**/*",
+      "server/**/*",
+      "!server/native/*.cs",
+      "!server/overlay/*.cs",
+      "!server/overlay/*.ps1",
+      "!electron/assets/*.nsh",
+      "!electron/assets/license_*.txt"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "electron/assets/icon.ico",
+      "legalTrademarks": "Warframe is a trademark of Digital Extremes Ltd.",
+      "signtoolOptions": {
+        "sign": "./scripts/sign.cjs",
+        "signingHashAlgorithms": [
+          "sha256"
+        ]
+      }
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "TennoPath",
+      "installerLanguages": [
+        "en_US",
+        "fr_FR"
+      ],
+      "language": "1033",
+      "artifactName": "TennoPath-Setup-${version}.${ext}",
+      "deleteAppDataOnUninstall": false,
+      "multiLanguageInstaller": true,
+      "displayLanguageSelector": true
+    }
+  }
+}
