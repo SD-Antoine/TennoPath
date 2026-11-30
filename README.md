@@ -2,6 +2,10 @@
 
 Application Windows **gratuite, open source (licence MIT) et non officielle** pour Warframe : elle n'est ni affiliée ni approuvée par Digital Extremes Ltd. Warframe est une marque de Digital Extremes Ltd.
 
+**Télécharger** : [dernière version](https://github.com/SD-Antoine/TennoPath/releases/latest) (`TennoPath-Setup-<version>.exe`, Windows 10 ou 11, 64 bits). Signature : voir la [politique de signature du code](#code-signing-policy).
+
+> **English** — TennoPath is a free, open-source (MIT) and unofficial Windows companion app for Warframe, in English and French: inventory with warframe.market prices, build simulator with DPS estimates, mission and farming finder, detailed crafting goals (quests, blueprints, materials) and in-game overlays. It runs on your computer: nothing is sent to the publisher. Not affiliated with or endorsed by Digital Extremes Ltd.; Warframe is a trademark of Digital Extremes Ltd. [Download the latest release](https://github.com/SD-Antoine/TennoPath/releases/latest) · [Code signing policy](#code-signing-policy)
+
 Menu latéral : Tableau de bord, Simulateur de builds, Farm & recommandations, Inventaire & prix, Missions, À faire, Complétion, Paramètres ; tant que le compte n'est pas lié (ou s'il faut le lier de nouveau : profil introuvable, autre compte connecté dans le jeu), un bouton **Liaison au jeu** s'affiche en haut du menu et mène à la section correspondante des Paramètres.
 
 
@@ -39,10 +43,10 @@ Le dossier du projet doit avoir un chemin court (moins de ~170 caractères) : l'
 
 ### Signature du code
 
-Sans certificat, l'application fonctionne mais Windows SmartScreen affiche « éditeur inconnu ». Une signature valable exige un certificat au nom de l'éditeur (vérification d'identité) ; même signé, un nouvel éditeur gagne sa réputation SmartScreen au fil des téléchargements.
+Sans certificat, l'application fonctionne mais Windows SmartScreen affiche « éditeur inconnu ». Même signé, un nouvel éditeur gagne sa réputation SmartScreen au fil des téléchargements.
 
-- **SignPath Foundation (gratuit, projets open source)** : dépôt public sous licence OSI, builds automatisés (GitHub Actions), au moins une version déjà publiée, double authentification ; le certificat est au nom de SignPath Foundation et une mention est requise (« Free code signing provided by SignPath.io, certificate by SignPath Foundation ») ainsi qu'une politique de signature publiée. Le workflow `.github/workflows/release.yml` construit, fait signer l'application puis l'installeur et publie la version quand les variables SignPath sont définies.
-- **Certum « Open Source Code Signing »** (≈ 69 € par an, certificat à votre nom, dans le cloud SimplySign) : installez SimplySign Desktop, puis `set WIN_SIGN_SHA1=<empreinte du certificat>` avant `npm run dist` : `scripts/sign.cjs` signe l'application, les programmes C#, l'installeur et le désinstalleur avec signtool (Windows SDK, ou `WIN_SIGNTOOL`), horodatage DigiCert (`WIN_SIGN_TIMESTAMP` pour en changer).
+- **SignPath Foundation (gratuit, projets open source) — choix retenu, demande en cours** : dépôt public sous licence OSI, projet déjà publié, builds automatisés depuis le dépôt, double authentification sur GitHub et SignPath, approbation manuelle de chaque signature, métadonnées identiques sur tous les .exe signés (produit « TennoPath », version de `package.json` : `scripts/compile-native.mjs` les applique aussi aux programmes C#). Le certificat est au nom de SignPath Foundation (pas de pièce d'identité) ; la section « Code signing policy » ci-dessous porte la mention requise. Le workflow `.github/workflows/release.yml` construit, fait signer l'application puis l'installeur et publie la version quand les variables SignPath sont définies.
+- **Certum « Open Source Code Signing »** (49 € par an dans le cloud SimplySign, 69 € avec carte ; certificat au nom figurant sur la pièce d'identité, préfixé « Open Source Developer ») : installez SimplySign Desktop, puis `set WIN_SIGN_SHA1=<empreinte du certificat>` avant `npm run dist` : `scripts/sign.cjs` signe l'application, les programmes C#, l'installeur et le désinstalleur avec signtool (Windows SDK, ou `WIN_SIGNTOOL`), horodatage DigiCert (`WIN_SIGN_TIMESTAMP` pour en changer).
 - Microsoft Artifact Signing (ex-Trusted Signing) n'est ouvert aux particuliers qu'aux États-Unis et au Canada ; les organisations de l'Union européenne y ont accès.
 
 ## Avant la publication
@@ -50,7 +54,7 @@ Sans certificat, l'application fonctionne mais Windows SmartScreen affiche « é
 1. Informations de publication : `public/js/about.js` (éditeur, dépôt, hébergeur, lien « Me soutenir »), nom dans `LICENSE`, `electron/assets/license_*.txt` et `package.json` (author, copyright). Pas d'adresse de contact publique : les phrases qui la citent sont retirées des pages juridiques (blocs `{{#CONTACT}}…{{/CONTACT}}`) ; renseigner `contact` les fait réapparaître. Créer le dépôt public `SD-Antoine/TennoPath` avant la publication : les pages juridiques et le bouton « Code source » y renvoient.
 2. Relire les pages juridiques (Paramètres › À propos : politique de confidentialité, conditions d'utilisation, mentions légales, licences et crédits). Ce sont des modèles rédigés avec soin, pas un avis juridique.
 3. Le nom « TennoPath » ne reprend pas la marque Warframe ; Digital Extremes interdit l'usage de ses logos sans accord écrit et demande d'indiquer clairement le caractère non officiel : la mention reste affichée partout.
-4. Choisir la signature (ci-dessus), puis pousser un tag `v1.0.0` pour publier.
+4. Publier : mettre la version dans `package.json`, puis pousser un tag `vX.Y.Z` ; le workflow construit l'installeur (signé si SignPath est configuré) et crée la version GitHub. Une fois SignPath accepté, retirer la phrase « application in progress » de la section « Code signing policy ».
 
 ## Lier votre compte
 
@@ -92,6 +96,19 @@ L'application s'appelait « Compagnon Warframe ». Au premier lancement, TennoPa
 - Compagnons : PV, boucliers et armure × mods, réduction de dégâts armure / (armure + 300) ; les préceptes ne sont pas chiffrés ; MOA et molosses : 350 / 350 / 350 dans le simulateur ; dans l'arsenal, le noyau et le support réellement montés sont pris en compte. Les griffes des bêtes ne sont pas encore simulées.
 
 Fichiers personnels : `user/` (configuration, profil, inventaire, builds, liste à faire, thème, emblème du tableau de bord, image d'arrière-plan, réglages de l'application de bureau) — dans `%APPDATA%\TennoPath` pour l'application installée. Les cartes de mods gardent les couleurs de rareté du jeu, quel que soit le thème. Cache : `data/`.
+
+## Code signing policy
+
+*Politique de signature du code.*
+
+Windows releases are signed with free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). The application to SignPath Foundation is in progress: version 1.0.0 is not signed.
+
+- Committers and reviewers: [SD-Antoine](https://github.com/SD-Antoine)
+- Approvers: [SD-Antoine](https://github.com/SD-Antoine)
+
+Signed files are built automatically from this repository by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)); every signing request is approved manually.
+
+**Privacy**: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. It only contacts the services it needs, listed in its privacy policy (Settings › About › Privacy policy): Warframe's servers (public profile, and inventory if the user enables game sync), warframe.market (prices) and public game data sources. Nothing is sent to the publisher.
 
 ## Licence
 

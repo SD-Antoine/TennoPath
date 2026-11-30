@@ -46,6 +46,7 @@
       "public/**/*",
       "server/**/*",
       "!server/native/*.cs",
+      "!server/native/bin/*.cs",
       "!server/overlay/*.cs",
       "!server/overlay/*.ps1",
       "!electron/assets/*.nsh",

@@ -93,4 +93,12 @@ jobs:
         run: |
           $dir = if (Test-Path signed-installer) { 'signed-installer' } else { 'dist' }
           $files = (Get-ChildItem $dir -Filter *.exe).FullName
-          gh release create $env:GITHUB_REF_NAME $files --title "TennoPath $env:GITHUB_REF_NAME" --generate-notes
+          $signed = if (Test-Path signed-installer) { 'Signed installer: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).' } else { 'This installer is not signed: Windows may show an "unknown publisher" warning.' }
+          $notes = @(
+            "Windows 10/11 (64-bit) installer: ``TennoPath-Setup-$($env:GITHUB_REF_NAME.TrimStart('v')).exe``. French and English."
+            ''
+            "$signed See the [code signing policy](https://github.com/$env:GITHUB_REPOSITORY#code-signing-policy)."
+            ''
+            'Unofficial app, not affiliated with or endorsed by Digital Extremes Ltd. Warframe is a trademark of Digital Extremes Ltd.'
+          ) -join "`n"
+          gh release create $env:GITHUB_REF_NAME $files --title "TennoPath $env:GITHUB_REF_NAME" --notes $notes --generate-notes

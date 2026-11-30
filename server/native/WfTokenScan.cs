@@ -9,9 +9,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
+// Produit, version et éditeur : ajoutés à la compilation depuis package.json (scripts/compile-native.mjs).
 [assembly: System.Reflection.AssemblyTitle("TennoPath - lecture du jeton de session")]
-[assembly: System.Reflection.AssemblyProduct("TennoPath")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
 
 public static class WfTokenScan {
   [StructLayout(LayoutKind.Sequential)]

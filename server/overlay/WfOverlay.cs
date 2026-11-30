@@ -14,9 +14,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
+// Produit, version et éditeur : ajoutés à la compilation depuis package.json (scripts/compile-native.mjs).
 [assembly: System.Reflection.AssemblyTitle("TennoPath - overlays en jeu")]
-[assembly: System.Reflection.AssemblyProduct("TennoPath")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
 
 namespace WfOverlay {
   public class Row {

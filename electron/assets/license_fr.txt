@@ -3,6 +3,11 @@ Le code source est distribué sous licence MIT (texte officiel en anglais ci-des
 Warframe et Digital Extremes sont des marques de Digital Extremes Ltd. Les noms, images et
 données du jeu restent la propriété de Digital Extremes Ltd. et ne sont pas couverts par cette licence.
 
+Confidentialité : l'application fonctionne sur votre ordinateur et n'envoie aucune donnée à son
+éditeur. Elle contacte uniquement les serveurs de Warframe (profil public, et inventaire si vous
+activez la synchronisation depuis le jeu), warframe.market (prix) et les sources publiques des
+données du jeu. Politique complète : Paramètres › À propos › Politique de confidentialité.
+
 MIT License
 
 Copyright (c) 2026 Solla
