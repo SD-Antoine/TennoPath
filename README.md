@@ -2,9 +2,9 @@
 
 Application Windows **gratuite, open source (licence MIT) et non officielle** pour Warframe : elle n'est ni affiliée ni approuvée par Digital Extremes Ltd. Warframe est une marque de Digital Extremes Ltd.
 
-**Télécharger** : [dernière version](https://github.com/SD-Antoine/TennoPath/releases/latest) (`TennoPath-Setup-<version>.exe`, Windows 10 ou 11, 64 bits). Signature : voir la [politique de signature du code](#code-signing-policy).
+**Télécharger** : [dernière version](https://github.com/SD-Antoine/TennoPath/releases/latest) (`TennoPath-Setup-<version>.exe`, Windows 10 ou 11, 64 bits). L'installeur n'est pas signé : Windows SmartScreen peut afficher « éditeur inconnu » (« Informations complémentaires » puis « Exécuter quand même »).
 
-> **English** — TennoPath is a free, open-source (MIT) and unofficial Windows companion app for Warframe, in English and French: inventory with warframe.market prices, a Market page (search, prices, listings, and your own warframe.market orders), build simulator with DPS estimates, mission and farming finder, detailed crafting goals (quests, blueprints, materials), relic tracking (squad rewards and their value, history) and in-game overlays. It runs on your computer: nothing is sent to the publisher. Not affiliated with or endorsed by Digital Extremes Ltd.; Warframe is a trademark of Digital Extremes Ltd. [Download the latest release](https://github.com/SD-Antoine/TennoPath/releases/latest) · [Code signing policy](#code-signing-policy)
+> **English** — TennoPath is a free, open-source (MIT) and unofficial Windows companion app for Warframe, in English and French: inventory with warframe.market prices, a Market page (search, prices, listings, and your own warframe.market orders), build simulator with DPS estimates, mission and farming finder, detailed crafting goals (quests, blueprints, materials), relic tracking (squad rewards and their value, history) and in-game overlays. It runs on your computer: nothing is sent to the publisher. Not affiliated with or endorsed by Digital Extremes Ltd.; Warframe is a trademark of Digital Extremes Ltd. [Download the latest release](https://github.com/SD-Antoine/TennoPath/releases/latest) (not code-signed: Windows SmartScreen may warn about an unknown publisher).
 
 Menu latéral : Tableau de bord, Simulateur de builds, Farm & recommandations, Inventaire & prix, Marché, Missions, Reliques, À faire, Complétion, Paramètres ; tant que le compte n'est pas lié (ou s'il faut le lier de nouveau : profil introuvable, autre compte connecté dans le jeu), un bouton **Liaison au jeu** s'affiche en haut du menu et mène à la section correspondante des Paramètres.
 
@@ -45,18 +45,14 @@ Le dossier du projet doit avoir un chemin court (moins de ~170 caractères) : l'
 
 ### Signature du code
 
-Sans certificat, l'application fonctionne mais Windows SmartScreen affiche « éditeur inconnu ». Même signé, un nouvel éditeur gagne sa réputation SmartScreen au fil des téléchargements.
-
-- **SignPath Foundation (gratuit, projets open source) — choix retenu, demande en cours** : dépôt public sous licence OSI, projet déjà publié, builds automatisés depuis le dépôt, double authentification sur GitHub et SignPath, approbation manuelle de chaque signature, métadonnées identiques sur tous les .exe signés (produit « TennoPath », version de `package.json` : `scripts/compile-native.mjs` les applique aussi aux programmes C#). Le certificat est au nom de SignPath Foundation (pas de pièce d'identité) ; la section « Code signing policy » ci-dessous porte la mention requise. Le workflow `.github/workflows/release.yml` construit, fait signer l'application puis l'installeur et publie la version quand les variables SignPath sont définies.
-- **Certum « Open Source Code Signing »** (49 € par an dans le cloud SimplySign, 69 € avec carte ; certificat au nom figurant sur la pièce d'identité, préfixé « Open Source Developer ») : installez SimplySign Desktop, puis `set WIN_SIGN_SHA1=<empreinte du certificat>` avant `npm run dist` : `scripts/sign.cjs` signe l'application, les programmes C#, l'installeur et le désinstalleur avec signtool (Windows SDK, ou `WIN_SIGNTOOL`), horodatage DigiCert (`WIN_SIGN_TIMESTAMP` pour en changer).
-- Microsoft Artifact Signing (ex-Trusted Signing) n'est ouvert aux particuliers qu'aux États-Unis et au Canada ; les organisations de l'Union européenne y ont accès.
+Les versions publiées ne sont pas signées : l'application fonctionne, mais Windows SmartScreen affiche « éditeur inconnu ». Pour un build signé avec votre propre certificat Authenticode : `set WIN_SIGN_SHA1=<empreinte du certificat>` avant `npm run dist` ; `scripts/sign.cjs` signe alors l'application, les programmes C#, l'installeur et le désinstalleur avec signtool (Windows SDK, ou `WIN_SIGNTOOL`), horodatage DigiCert (`WIN_SIGN_TIMESTAMP` pour en changer).
 
 ## Avant la publication
 
 1. Informations de publication : `public/js/about.js` (éditeur, dépôt, hébergeur, lien « Me soutenir »), nom dans `LICENSE`, `electron/assets/license_*.txt` et `package.json` (author, copyright). Pas d'adresse de contact publique : les phrases qui la citent sont retirées des pages juridiques (blocs `{{#CONTACT}}…{{/CONTACT}}`) ; renseigner `contact` les fait réapparaître. Créer le dépôt public `SD-Antoine/TennoPath` avant la publication : les pages juridiques et le bouton « Code source » y renvoient.
 2. Relire les pages juridiques (Paramètres › À propos : politique de confidentialité, conditions d'utilisation, mentions légales, licences et crédits). Ce sont des modèles rédigés avec soin, pas un avis juridique.
 3. Le nom « TennoPath » ne reprend pas la marque Warframe ; Digital Extremes interdit l'usage de ses logos sans accord écrit et demande d'indiquer clairement le caractère non officiel : la mention reste affichée partout.
-4. Publier : mettre la version dans `package.json`, puis pousser un tag `vX.Y.Z` ; le workflow construit l'installeur (signé si SignPath est configuré) et crée la version GitHub. Une fois SignPath accepté, retirer la phrase « application in progress » de la section « Code signing policy ».
+4. Publier : mettre la version dans `package.json`, puis pousser un tag `vX.Y.Z` ; le workflow construit l'installeur et crée la version GitHub, avec les notes de `.github/release-notes/vX.Y.Z.md` si ce fichier existe.
 
 ## Lier votre compte
 
@@ -99,18 +95,9 @@ L'application s'appelait « Compagnon Warframe ». Au premier lancement, TennoPa
 
 Fichiers personnels : `user/` (configuration, profil, inventaire, builds, liste à faire, thème, emblème du tableau de bord, image d'arrière-plan, réglages de l'application de bureau) — dans `%APPDATA%\TennoPath` pour l'application installée. Les cartes de mods gardent les couleurs de rareté du jeu, quel que soit le thème. Cache : `data/`.
 
-## Code signing policy
+## Privacy
 
-*Politique de signature du code.*
-
-Windows releases are signed with free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). The application to SignPath Foundation is in progress: version 1.0.0 is not signed.
-
-- Committers and reviewers: [SD-Antoine](https://github.com/SD-Antoine)
-- Approvers: [SD-Antoine](https://github.com/SD-Antoine)
-
-Signed files are built automatically from this repository by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)); every signing request is approved manually.
-
-**Privacy**: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. It only contacts the services it needs, listed in its privacy policy (Settings › About › Privacy policy): Warframe's servers (public profile, and inventory if the user enables game sync), warframe.market (prices, and the user's warframe.market account if they connect it) and public game data sources. The optional relic screen reading runs entirely on the user's computer (no image is saved or sent). Nothing is sent to the publisher.
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. It only contacts the services it needs, listed in its privacy policy (Settings › About › Privacy policy): Warframe's servers (public profile, and inventory if the user enables game sync), warframe.market (prices, and the user's warframe.market account if they connect it) and public game data sources. The optional relic screen reading runs entirely on the user's computer (no image is saved or sent). Nothing is sent to the publisher.
 
 ## Licence
 
