@@ -17,6 +17,7 @@ import * as legal from './views/legal.js';
 import { donateButton } from './about.js';
 import { setLang, tr } from './i18n.js';
 import { startDomTranslation } from './i18n-dom.js';
+import { renderUpdateLink, openUpdateFromMenu, announceUpdated } from './views/update.js';
 
 const ROUTES = { '': dashboard, completion: profil, todo, inventaire: inventory, marche: market, builds: builder, missions, reliques: relics, farm, parametres: settings, legal };
 // Anciennes adresses : « profil » est devenu « completion », « liaison » une section des paramètres.
@@ -193,8 +194,14 @@ async function boot() {
         route();
       }
     });
+    // Entrée « Mise à jour » du menu : fenêtre de la nouvelle version
+    document.getElementById('nav-update')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      openUpdateFromMenu();
+    });
     installModCardHover();
     watchLive();
+    announceUpdated();
     booted = true;
   }
   route();
@@ -210,6 +217,7 @@ async function watchLive() {
       setServerDown(false);
       document.dispatchEvent(new CustomEvent('live', { detail: live.data }));
       renderLinkButton();
+      renderUpdateLink(live.data.update);
       const at = live.data.inventoryAt;
       if (at && at !== lastInv) {
         const first = lastInv == null && !S.inventoryRaw;

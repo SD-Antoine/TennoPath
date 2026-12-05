@@ -6,10 +6,11 @@ import { reloadUserData, rerender } from '../app.js';
 import { appearanceHtml, drawAppearance, overlayColorsHtml, drawOverlayColors } from './appearance.js';
 import { ABOUT, LEGAL_PAGES, donateButton } from '../about.js';
 import { relicMode, setRelicMode, firstRelicChoice } from './relics.js';
+import { drawUpdateBox, onUpdateLive } from './update.js';
 
-// Page Paramètres : liaison au jeu (méthodes, mises à jour automatiques), apparence, overlays,
+// Page Paramètres : liaison au jeu (méthodes, rafraîchissements automatiques), apparence, overlays,
 // application de bureau, données, à propos (pages juridiques, soutien).
-const SECTIONS = [['langue', 'Langue'], ['liaison', 'Liaison au jeu'], ['apparence', 'Apparence'], ['overlays', 'Overlays en jeu'], ['reliques', 'Reliques'], ['application', 'Application'], ['donnees', 'Données de jeu'], ['apropos', 'À propos']];
+const SECTIONS = [['langue', 'Langue'], ['liaison', 'Liaison au jeu'], ['apparence', 'Apparence'], ['overlays', 'Overlays en jeu'], ['reliques', 'Reliques'], ['application', 'Application'], ['mise-a-jour', 'Mise à jour'], ['donnees', 'Données de jeu'], ['apropos', 'À propos']];
 
 let showAdvanced = false;
 
@@ -111,7 +112,7 @@ export function render(el, args = []) {
     </div>
 
     <div class="card stack" style="margin-top:14px">
-        <h2>Mises à jour automatiques</h2>
+        <h2>Rafraîchissements automatiques</h2>
         <p class="muted">Synchronise l'inventaire tout seul pendant que vous jouez : la liste à faire, le profil, l'inventaire et l'overlay se mettent à jour sans rien faire. Utilise la méthode 2${consent ? '' : ' : <strong>cochez d\'abord l\'autorisation ci-dessus</strong>'}.</p>
         <label class="chk"><input type="checkbox" data-auto="mission" ${auto.mission ? 'checked' : ''} ${consent ? '' : 'disabled'}> À chaque fin de mission (quand les récompenses sont enregistrées)</label>
         <label class="chk"><input type="checkbox" data-auto="inventory" ${auto.inventory ? 'checked' : ''} ${consent ? '' : 'disabled'}> Quand le jeu recharge l'inventaire (achats, fonderie, échanges…)</label>
@@ -150,7 +151,7 @@ export function render(el, args = []) {
           <label class="chk">Opacité <input type="range" min="40" max="100" step="5" data-ov="opacity" value="${ov.opacity}"></label>
           <button class="small ghost" id="ov-reset">Replacer à droite de l'écran</button>
         </div>
-        <p class="muted"><small>Raccourcis en jeu : <code>Ctrl+Alt+T</code> à faire · <code>Ctrl+Alt+M</code> mission · <code>Ctrl+Alt+R</code> reliques · <code>Ctrl+Alt+N</code> objectif suivant · <code>Ctrl+Alt+L</code> verrouiller/déverrouiller. Les parties de chaque objectif affichées sur l'overlay se choisissent page « À faire » (icônes d'œil). Déverrouillés, les panneaux se déplacent à la souris (clic droit : menu). Réglez Warframe en <strong>plein écran sans bordure</strong> ou fenêtré : en plein écran exclusif, Windows ne peut rien afficher par-dessus. Le jeu ne publie pas les objets ramassés pendant la mission ; leur liste exacte s'affiche dès la fin de la mission (avec la mise à jour automatique « fin de mission »).</small></p>
+        <p class="muted"><small>Raccourcis en jeu : <code>Ctrl+Alt+T</code> à faire · <code>Ctrl+Alt+M</code> mission · <code>Ctrl+Alt+R</code> reliques · <code>Ctrl+Alt+N</code> objectif suivant · <code>Ctrl+Alt+L</code> verrouiller/déverrouiller. Les parties de chaque objectif affichées sur l'overlay se choisissent page « À faire » (icônes d'œil). Déverrouillés, les panneaux se déplacent à la souris (clic droit : menu). Réglez Warframe en <strong>plein écran sans bordure</strong> ou fenêtré : en plein écran exclusif, Windows ne peut rien afficher par-dessus. Le jeu ne publie pas les objets ramassés pendant la mission ; leur liste exacte s'affiche dès la fin de la mission (avec le rafraîchissement automatique « fin de mission »).</small></p>
       </div>
       <div class="card">${overlayColorsHtml()}</div>
     </div>
@@ -189,6 +190,12 @@ export function render(el, args = []) {
       <div class="card stack" id="desk-box"><p class="muted">Chargement…</p></div>
     </section>
 
+    <section class="sec" id="sec-mise-a-jour">
+      <h2 class="sec-title">Mise à jour</h2>
+      <p class="muted sec-intro">La version de TennoPath et sa recherche de mises à jour.</p>
+      <div class="card upd-box" id="upd-box"><p class="muted">Chargement…</p></div>
+    </section>
+
     <section class="sec" id="sec-donnees">
     <h2 class="sec-title">Données de jeu</h2>
     <div class="card stack">
@@ -217,9 +224,13 @@ export function render(el, args = []) {
 
   drawAppearance(el);
   drawOverlayColors(el);
-  drawDesktop(el);
+  const loading = [drawDesktop(el), drawUpdateBox(el.querySelector('#upd-box'))];
   const target = SECTIONS.some(([id]) => id === args[0]) ? el.querySelector('#sec-' + args[0]) : null;
-  if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
+  if (target) {
+    requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
+    // les sections remplies ensuite (Application, Mise à jour) décalent la page : on y revient
+    Promise.all(loading).then(() => target.isConnected && requestAnimationFrame(() => target.scrollIntoView({ block: 'start' })));
+  }
 
   api.detect().then((d) => {
     const box = el.querySelector('#detect');
@@ -284,7 +295,7 @@ export function render(el, args = []) {
   });
   el.querySelector('#manual').addEventListener('click', () => openManualMods());
 
-  // Mises à jour automatiques
+  // Rafraîchissements automatiques
   el.querySelectorAll('[data-auto]').forEach((inp) => inp.addEventListener('change', async () => {
     const k = inp.dataset.auto;
     const v = inp.type === 'checkbox' ? inp.checked : +inp.value;
@@ -368,6 +379,7 @@ export function render(el, args = []) {
   const onLive = (e) => {
     if (!el.querySelector('#live-sync')) return document.removeEventListener('live', onLive);
     drawLive(el, e.detail);
+    onUpdateLive(el.querySelector('#upd-box'), e.detail?.update);
   };
   document.addEventListener('live', onLive);
   api.live().then((d) => drawLive(el, d)).catch(() => {});

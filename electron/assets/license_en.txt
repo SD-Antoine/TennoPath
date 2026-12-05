@@ -5,8 +5,9 @@ data remain the property of Digital Extremes Ltd. and are not covered by this li
 
 Privacy: the app runs on your computer and sends no data to its publisher. It only contacts
 Warframe's servers (public profile, and inventory if you enable game sync), warframe.market
-(prices, and your account if you connect it) and public game data sources. The optional relic
-screen reading happens on your computer: no image is saved or sent.
+(prices, and your account if you connect it), public game data sources and GitHub (update checks,
+if you request or enable them). The optional relic screen reading happens on your computer: no
+image is saved or sent.
 Full policy: Settings > About > Privacy policy.
 
 MIT License

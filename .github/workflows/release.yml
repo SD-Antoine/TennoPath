@@ -1,12 +1,6 @@
 # Construit l'installeur Windows et publie une version GitHub quand un tag « vX.Y.Z » est poussé.
-#
-# Signature (facultative) avec SignPath Foundation, gratuite pour les projets open source acceptés :
-#   1. l'application (dossier win-unpacked) est envoyée à SignPath, qui signe tous ses .exe ;
-#   2. l'installeur est construit à partir de ces fichiers signés, puis signé à son tour.
-# À activer après l'acceptation du projet par SignPath : variables de dépôt SIGNPATH_ORGANIZATION_ID,
-# SIGNPATH_PROJECT_SLUG, SIGNPATH_POLICY_SLUG, SIGNPATH_APP_CONFIG (configuration d'artefact « zip »
-# avec signature des fichiers .exe), SIGNPATH_INSTALLER_CONFIG, et secret SIGNPATH_API_TOKEN.
-# Sans ces variables, l'installeur est publié non signé.
+# Notes de la version : release-notes/vX.Y.Z.md (aussi affichées par l'application, Paramètres › Mise à jour).
+# Lancé à la main (workflow_dispatch), il construit seulement, sans rien publier.
 name: Version
 
 on:
@@ -16,13 +10,10 @@ on:
 
 permissions:
   contents: write
-  actions: read
 
 jobs:
   windows:
     runs-on: windows-latest
-    env:
-      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -33,57 +24,11 @@ jobs:
 
       - run: npm ci
 
-      # Application sans installeur (programmes C# compilés, fenêtre Electron).
-      - run: npm run pack
+      # Programmes C# (jeton de session, overlays, écran des reliques), puis installeur.
+      - run: npm run native
 
-      - id: app-unsigned
-        if: env.SIGN == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: application-non-signee
-          path: dist/win-unpacked/
-          if-no-files-found: error
-
-      - name: Signature de l'application (SignPath)
-        if: env.SIGN == 'true'
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
-          artifact-configuration-slug: ${{ vars.SIGNPATH_APP_CONFIG }}
-          github-artifact-id: ${{ steps.app-unsigned.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: signed-app
-
-      # Installeur construit à partir de l'application (signée si SignPath est configuré).
       - name: Installeur
-        shell: pwsh
-        run: |
-          $src = if (Test-Path signed-app) { 'signed-app' } else { 'dist/win-unpacked' }
-          npx electron-builder --win --x64 --prepackaged $src --publish never
-
-      - id: installer-unsigned
-        if: env.SIGN == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: installeur-non-signe
-          path: dist/*.exe
-          if-no-files-found: error
-
-      - name: Signature de l'installeur (SignPath)
-        if: env.SIGN == 'true'
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
-          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
-          artifact-configuration-slug: ${{ vars.SIGNPATH_INSTALLER_CONFIG }}
-          github-artifact-id: ${{ steps.installer-unsigned.outputs.artifact-id }}
-          wait-for-completion: true
-          output-artifact-directory: signed-installer
+        run: npx electron-builder --win --x64 --publish never
 
       - name: Publication de la version
         if: startsWith(github.ref, 'refs/tags/')
@@ -91,14 +36,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $dir = if (Test-Path signed-installer) { 'signed-installer' } else { 'dist' }
-          $files = (Get-ChildItem $dir -Filter *.exe).FullName
-          $signed = if (Test-Path signed-installer) { 'Signed installer: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).' } else { 'This installer is not signed: Windows may show an "unknown publisher" warning.' }
-          # Notes de la version : .github/release-notes/vX.Y.Z.md, s'il existe.
+          $files = (Get-ChildItem dist -Filter *.exe).FullName
           $parts = @("Windows 10/11 (64-bit) installer: ``TennoPath-Setup-$($env:GITHUB_REF_NAME.TrimStart('v')).exe``. French and English.")
-          $extra = ".github/release-notes/$($env:GITHUB_REF_NAME).md"
+          $extra = "release-notes/$($env:GITHUB_REF_NAME).md"
           if (Test-Path $extra) { $parts += (Get-Content $extra -Raw -Encoding utf8).Trim() }
-          $parts += $signed
+          $parts += 'This installer is not signed: Windows may show an "unknown publisher" warning.'
           $parts += 'Unofficial app, not affiliated with or endorsed by Digital Extremes Ltd. Warframe is a trademark of Digital Extremes Ltd.'
           $notes = $parts -join "`n`n"
           gh release create $env:GITHUB_REF_NAME $files --title "TennoPath $env:GITHUB_REF_NAME" --notes $notes --generate-notes

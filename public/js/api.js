@@ -76,6 +76,13 @@ export const api = {
   desktop: () => req('GET', '/api/desktop'),
   saveDesktop: (patch) => req('POST', '/api/desktop', patch),
   openDataFolder: () => req('POST', '/api/desktop/open-data'),
+  // Mises à jour de l'application
+  update: () => req('GET', '/api/update'),
+  updateNotes: () => req('GET', '/api/update/notes'),
+  updateCheck: () => req('POST', '/api/update/check'),
+  updateConfig: (patch) => req('POST', '/api/update/config', patch),
+  updateInstall: () => req('POST', '/api/update/install'),
+  updateAck: () => req('POST', '/api/update/ack'),
   theme: () => req('GET', '/api/theme'),
   saveTheme: (t) => req('POST', '/api/theme', t),
   uploadImage: (slot, file) => req('PUT', '/api/custom-image?slot=' + encodeURIComponent(slot), null, file),

@@ -5,7 +5,7 @@ import { app, BrowserWindow, Tray, Menu, shell, nativeImage, dialog } from 'elec
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tr, setLang, normLang } from '../public/js/i18n.js';
 
@@ -213,6 +213,26 @@ function setDesktopSettings(patch) {
   refreshTray();
 }
 
+// Mise à jour acceptée dans Paramètres : l'installeur téléchargé et vérifié par server/update.js est
+// lancé en mode silencieux (--updated : même dossier, mêmes raccourcis, langue de l'application
+// conservée ; --force-run : il rouvre TennoPath à la fin), puis l'application se ferme pour qu'il
+// puisse remplacer ses fichiers. Les données (%APPDATA%\TennoPath) ne sont pas touchées.
+function installUpdate(file) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(file, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' });
+    child.once('error', reject);
+    child.once('spawn', () => {
+      child.unref();
+      console.log('[mise à jour] installeur lancé :', file);
+      resolve();
+      setTimeout(() => {
+        quitting = true;
+        app.quit();
+      }, 400);
+    });
+  });
+}
+
 // L'application s'appelait « Compagnon Warframe ». Au premier lancement de TennoPath, ses réglages,
 // son inventaire, ses builds et son cache passent dans le dossier de TennoPath : déplacés, puis
 // l'ancien dossier est retiré (ou seulement copiés si l'ancienne application est encore ouverte).
@@ -335,7 +355,7 @@ async function start() {
     set: setDesktopSettings,
     openDataFolder: () => shell.openPath(dataRoot),
     onLang: () => refreshTray(), // langue changée dans Paramètres : menu de l'icône
-
+    installUpdate, // mise à jour téléchargée (server/update.js) : installeur lancé, application fermée
   };
   const { serverReady } = await import('../server/server.js');
   await serverReady;

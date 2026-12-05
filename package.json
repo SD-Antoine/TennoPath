@@ -1,6 +1,6 @@
 {
   "name": "tennopath",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "TennoPath: unofficial companion app for Warframe (inventory and prices, build simulator, missions, farming, goals, overlays). French and English.",
   "type": "module",
   "private": true,
@@ -45,6 +45,7 @@
       "electron/**/*",
       "public/**/*",
       "server/**/*",
+      "release-notes/*.md",
       "!server/native/*.cs",
       "!server/native/bin/*.cs",
       "!server/overlay/*.cs",

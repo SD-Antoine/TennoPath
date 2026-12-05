@@ -652,3 +652,27 @@ button.seg-opt { background: transparent; color: var(--text); }
 .rl-mode small { display: block; margin-top: 3px; color: var(--muted); }
 @media (max-width: 900px) { .rl-kpis.c2 { grid-template-columns: 1fr 1fr; } }
 .rl-raw { max-height: 220px; overflow: auto; font-size: 12px; background: var(--bg-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px; white-space: pre-wrap; }
+
+/* Mise à jour de l'application (Paramètres › Mise à jour) */
+.upd-box { display: flex; flex-direction: column; gap: 16px; }
+.upd-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.upd-head > div strong { font-size: 15px; }
+.upd-head small { display: block; margin-top: 3px; }
+.upd-head button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; }
+.upd-auto { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+.upd-auto small { display: block; margin-top: 3px; max-width: 70ch; }
+.upd-current { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+.upd-current details summary { cursor: pointer; }
+.upd-notes { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; max-height: 240px; overflow: auto; font-size: 13px; line-height: 1.55; }
+.upd-notes.flat { max-height: none; }
+.upd-notes ul { margin: 0; padding-left: 18px; }
+.upd-notes li + li { margin-top: 6px; }
+.upd-notes p { margin: 0 0 6px; }
+.upd-notes p:last-child { margin-bottom: 0; }
+.switch { position: relative; display: inline-block; width: 42px; height: 24px; flex: none; }
+.switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.switch span { position: absolute; inset: 0; border-radius: 999px; background: var(--bg-3); border: 1px solid var(--line); transition: background .15s, border-color .15s; }
+.switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+.switch input:checked + span { background: var(--accent-fill); border-color: var(--accent); }
+.switch input:checked + span::after { transform: translateX(18px); background: var(--on-accent, #fff); }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }

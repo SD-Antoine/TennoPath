@@ -26,7 +26,7 @@ const ICON = path.join(ROOT, 'electron', 'assets', 'icon.ico');
 const icon = fs.existsSync(ICON) ? ['/win32icon:' + ICON] : [];
 
 // Métadonnées communes (nom du produit, version, éditeur) tirées de package.json, pour que tous les
-// .exe signés portent le même produit et la même version que l'application (exigé par SignPath).
+// .exe portent le même produit et la même version que l'application.
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const product = PKG.productName || PKG.name;
 const version = String(PKG.version).replace(/[^0-9.]/g, '');

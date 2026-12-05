@@ -18,6 +18,7 @@ import { getTheme, saveTheme } from './theme.js';
 import { desktop, desktopInfo, setDesktop, openDataFolder } from './desktop.js';
 import * as wfm from './wfm.js';
 import { startRelics, relicStatus, relicHistory, setRelicCfg, testScan, clearRelicHistory } from './relics.js';
+import { startUpdates, updateStatus, updateBrief, checkUpdate, setUpdateCfg, installUpdate, ackUpdated, localNotes } from './update.js';
 
 const PORT = Number(process.env.PORT) || 4377;
 const PUBLIC = path.join(ROOT, 'public');
@@ -350,6 +351,7 @@ const routes = {
       sync: { ...syncState, auto: autoCfg() },
       overlay: overlayStatus(),
       inventoryAt: getStoredInventory()?.importedAt || null,
+      update: updateBrief(),
     };
   },
   // --- Suivi des reliques (écran des récompenses, historique)
@@ -447,6 +449,19 @@ const routes = {
   'GET /api/desktop': async () => desktopInfo(),
   'POST /api/desktop': async (req) => setDesktop(await readJsonBody(req)),
   'POST /api/desktop/open-data': async () => openDataFolder(),
+  // --- Mises à jour de l'application (versions publiées sur GitHub)
+  'GET /api/update': async () => updateStatus(),
+  'GET /api/update/notes': async () => ({ current: updateStatus().current, versions: localNotes() }),
+  'POST /api/update/check': async () => checkUpdate(),
+  'POST /api/update/config': async (req) => setUpdateCfg(await readJsonBody(req)),
+  'POST /api/update/install': async () => {
+    try {
+      return installUpdate();
+    } catch (e) {
+      return R(409, { error: e.message });
+    }
+  },
+  'POST /api/update/ack': async () => ackUpdated(),
   'POST /api/theme': async (req) => ({ theme: saveTheme(await readJsonBody(req)), images: customImages() }),
   'GET /api/custom-image': async (req, res, url) => {
     const slot = url.searchParams.get('slot');
@@ -550,3 +565,4 @@ startGameLog();
 startAutoSync();
 wfm.startWfm();
 startRelics();
+startUpdates();
