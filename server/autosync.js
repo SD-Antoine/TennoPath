@@ -49,6 +49,8 @@ export async function runSync(reason = 'manuelle', { manual = false } = {}) {
     syncState.lastGains = gains;
     syncState.count++;
     if (reason === 'fin de mission' && gameState.lastMission && !gameState.lastMission.gains) gameState.lastMission.gains = gains;
+    // Suivi des reliques : objets obtenus et reliques ouvertes (server/relics.js)
+    if (gains) game.emit('syncGains', { reason, gains, mission: reason === 'fin de mission' ? gameState.lastMission : null });
     return { ok: true, accountId: r.accountId || saved.accountId, reused: !!r.reused, gains };
   } catch (e) {
     syncState.lastError = e.message;

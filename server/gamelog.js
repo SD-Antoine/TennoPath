@@ -7,7 +7,12 @@
 //   "EndOfMatch.lua: DbUpdateComplete"               récompenses enregistrées sur le serveur du jeu
 //   "...inventory.php..."                            le jeu vient de recharger l'inventaire
 //   "Main Shutdown Complete."                        fermeture du jeu
+//   "Script [Info]: Relic rewards initialized"       écran des récompenses des reliques (fissures)
+//   "Script [Info]: Got rewards"                     … objets de l'escouade affichés
+//   "Process Command-line: ... -language:fr"         langue du jeu (noms lus à l'écran)
+//   "Gfx [Info]: Borderless mode. ..."               mode d'affichage (plein écran exclusif : pas d'overlay)
 import fs from 'node:fs';
+import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { eeLogPath } from './profile.js';
 
@@ -24,6 +29,9 @@ export const gameState = {
   mission: null, // mission en cours
   lastMission: null, // dernière mission terminée (gains complétés par la synchro auto)
   missionsThisSession: 0,
+  lang: null, // langue du jeu (option -language: de la ligne de commande)
+  display: null, // 'borderless', 'fullscreen' ou 'windowed' d'après le journal
+  relicScreenT: null, // dernier écran des récompenses des reliques (horodatage du journal)
 };
 
 let pos = 0;
@@ -41,7 +49,7 @@ export function realTime(t) {
 }
 
 function resetSession() {
-  Object.assign(gameState, { running: false, player: null, baseTime: null, lastLogT: 0, pendingName: null, mission: null, missionsThisSession: 0 });
+  Object.assign(gameState, { running: false, player: null, baseTime: null, lastLogT: 0, pendingName: null, mission: null, missionsThisSession: 0, lang: null, display: null, relicScreenT: null });
   collecting = null;
 }
 
@@ -67,6 +75,7 @@ function startMission(header, info, t) {
     rewards: 0,
     lastRewardT: null,
     endT: null,
+    relicRounds: 0, // écrans des récompenses des reliques pendant cette mission
     success: null,
     credits: null,
     saved: false,
@@ -83,6 +92,26 @@ function handle(t, cat, level, msg) {
     const utc = Date.parse(m[1] + ' GMT');
     if (Number.isFinite(utc)) gameState.baseTime = utc - t * 1000;
     gameState.running = true;
+    return;
+  }
+  if ((m = msg.match(/^Process Command-line: .*-language:([a-z]{2}(?:[-_][a-z]+)?)/i))) {
+    gameState.lang = m[1].toLowerCase().slice(0, 2);
+    return;
+  }
+  if (cat === 'Gfx' && (m = msg.match(/^(Borderless|Fullscreen|Full screen|Exclusive fullscreen|Windowed) mode\b/i))) {
+    const d = m[1].toLowerCase();
+    gameState.display = d.startsWith('borderless') ? 'borderless' : d.startsWith('windowed') ? 'windowed' : 'fullscreen';
+    return;
+  }
+  // Écran des récompenses des reliques : deux lignes à quelques dixièmes de seconde d'intervalle ;
+  // un seul événement par écran.
+  if (cat === 'Script' && /^(Relic rewards initialized|Got rewards)\b/.test(msg)) {
+    const fresh = gameState.relicScreenT == null || t - gameState.relicScreenT > 6;
+    gameState.relicScreenT = t;
+    if (fresh) {
+      if (m0) m0.relicRounds++;
+      emit('relicScreen', { t, mission: m0 });
+    } else emit('relicScreenUpdate', { t, mission: m0 });
     return;
   }
   if ((m = msg.match(/^Logged in (\S+)/))) {
@@ -155,6 +184,25 @@ function handle(t, cat, level, msg) {
   }
   if (/^EndOfMatch\.lua: ReturnedToShip/.test(msg)) {
     gameState.mission = null;
+  }
+}
+
+// Mode d'affichage de Warframe : journal du jeu en cours, sinon son fichier de réglages (EE.cfg).
+// En plein écran exclusif, Windows n'affiche aucune fenêtre par-dessus le jeu.
+let cfgCache = { mtime: 0, mode: null };
+export function displayMode() {
+  if (gameState.running && gameState.display) return gameState.display;
+  const file = path.join(path.dirname(eeLogPath()), 'EE.cfg');
+  try {
+    const st = fs.statSync(file);
+    if (st.mtimeMs !== cfgCache.mtime) {
+      const m = fs.readFileSync(file, 'utf8').match(/^Graphics\.WindowMode=MODE_(\w+)/m);
+      const v = m ? m[1].toUpperCase() : null;
+      cfgCache = { mtime: st.mtimeMs, mode: v === 'BORDERLESS' ? 'borderless' : v === 'WINDOWED' ? 'windowed' : v ? 'fullscreen' : null };
+    }
+    return cfgCache.mode;
+  } catch {
+    return gameState.display || null;
   }
 }
 

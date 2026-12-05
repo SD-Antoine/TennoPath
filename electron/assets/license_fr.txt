@@ -5,8 +5,10 @@ données du jeu restent la propriété de Digital Extremes Ltd. et ne sont pas c
 
 Confidentialité : l'application fonctionne sur votre ordinateur et n'envoie aucune donnée à son
 éditeur. Elle contacte uniquement les serveurs de Warframe (profil public, et inventaire si vous
-activez la synchronisation depuis le jeu), warframe.market (prix) et les sources publiques des
-données du jeu. Politique complète : Paramètres › À propos › Politique de confidentialité.
+activez la synchronisation depuis le jeu), warframe.market (prix, et votre compte si vous le
+connectez) et les sources publiques des données du jeu. La lecture facultative de l'écran des
+reliques se fait sur votre ordinateur : aucune image n'est enregistrée ni envoyée.
+Politique complète : Paramètres › À propos › Politique de confidentialité.
 
 MIT License
 

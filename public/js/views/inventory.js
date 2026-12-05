@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { S, rankFromXP, priceKey, priceRank } from '../state.js';
-import { esc, fmt, thumb, marketUrl, norm, toast } from '../ui.js';
+import { esc, fmt, thumb, norm, toast } from '../ui.js';
 import { modCard, modInfo } from '../modcard.js';
 import { syncFromGame } from './settings.js';
 import { rerender } from '../app.js';
@@ -190,7 +190,7 @@ function drawTable(el) {
       <td class="num" title="${esc(lowTip)}">${lowCell}</td>
       <td class="num" title="${n != null ? esc(n + ' ventes sur 30 jours') : ''}">${avgCell}</td>
       <td class="num">${val != null ? fmt(val) + ' pl' : ''}</td>
-      <td>${r.slug ? `<a class="btn small" href="${marketUrl(r.slug)}" target="_blank" rel="noopener">Vendre ↗</a>` : ''}</td>
+      <td>${r.slug ? `<a class="btn small" href="#/marche/objet/${encodeURIComponent(r.slug)}" title="Prix détaillés et mise en vente (page Marché)">Vendre</a>` : ''}</td>
     </tr>`;
   }).join('') + (list.length > max ? `<tr><td colspan="8" class="muted">… ${list.length - max} lignes supplémentaires, affinez la recherche.</td></tr>` : '');
 }

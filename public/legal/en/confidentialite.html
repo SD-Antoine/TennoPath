@@ -6,6 +6,7 @@
   <li>{{APP}} runs on your computer. <strong>The publisher receives none of your data</strong>: no account to create, no usage statistics, no ads, no trackers, no advertising cookies.</li>
   <li>Your data (Warframe account ID, inventory, builds, settings…) stays in a folder on your computer.</li>
   <li>The app only contacts the services it needs to work (Warframe servers, warframe.market, game data sources), listed below.</li>
+  <li>The optional features that read the relic screen or connect to your warframe.market account only turn on with your consent; screen reading happens entirely on your computer.</li>
 </ul>
 
 <h2>1. Who is responsible?</h2>
@@ -18,9 +19,12 @@
   <li>your inventory, if you sync it from the game (method 2);</li>
   <li>your builds, your “To do” list, your settings, your theme and the images you choose (emblem, background);</li>
   <li>a cache of the game's public data, warframe.market prices and icons;</li>
+  <li>if you connect your warframe.market account (Market page): the session key provided by warframe.market, encrypted by Windows for your Windows session only (file <code>user/wfm-session.json</code>), and a random device ID. Your warframe.market email address and password are never saved;</li>
+  <li>if relic tracking is on: the relic history (items offered to the squad, items obtained, relics opened, mission and date);</li>
   <li>a technical log (file <code>logs/app.log</code>) used to diagnose errors. It is sent to no one; you can attach it yourself to a problem report.</li>
 </ul>
 <p>The game's <strong>session token</strong> (method 2, only if you allow it in Settings › Game link) is read from the game's memory, kept in RAM and <strong>never written to disk</strong>. Your password is never asked for or read.</p>
+<p><strong>Relic screen reading</strong> (only if you turn it on in Settings › Relic tracking, after a warning): on the relic reward screen, reported by the game log, the app captures only the reward area of the Warframe window and reads it with the text recognition built into Windows, on your computer. The image is processed in memory then discarded: it is <strong>neither saved nor sent</strong>. Only the names of the recognized items are kept, in the relic history. The reading test handles the screenshot you choose the same way; its temporary copy is deleted right away.</p>
 
 <h2>3. Services contacted by the app</h2>
 <p>As with any Internet connection, each service below receives your IP address and the app's technical identifier (“TennoPath/1.0”). These services handle this information under their own privacy policies.</p>
@@ -29,7 +33,8 @@
   <tbody>
     <tr><td>Digital Extremes (api.warframe.com)</td><td>Your account ID</td><td>Load your public profile (method 1)</td></tr>
     <tr><td>Digital Extremes (api.warframe.com, mobile.warframe.com)</td><td>Your account ID and the game's session token</td><td>Download your inventory (method 2, with your permission)</td></tr>
-    <tr><td>warframe.market (api.warframe.market)</td><td>The names of the items whose price you look up</td><td>Show prices and recent sales</td></tr>
+    <tr><td>warframe.market (api.warframe.market)</td><td>The names of the items whose price or listings you look up</td><td>Show prices, listings and recent sales</td></tr>
+    <tr><td>warframe.market (api.warframe.market, warframe.market)</td><td>If you connect your account: your email address and password (once, when signing in), then the session key, your listings and your status</td><td>Manage your listings (create, edit, delete) and your displayed status (in game, online, invisible), with your account</td></tr>
     <tr><td>GitHub (raw.githubusercontent.com) and warframestat.us (drops, cdn)</td><td>No personal data</td><td>Download the game's public data, drop tables and images</td></tr>
     <tr><td>Official Warframe wiki (wiki.warframe.com) and browse.wf</td><td>No personal data</td><td>Download additional data and the game's icons</td></tr>
   </tbody>
@@ -37,12 +42,13 @@
 <p>External links (sources, warframe.market pages, “Support me” button) open in your browser. The sites opened, including the donation platform, apply their own terms and privacy policies; a donation is handled by that platform, not by the app.</p>
 
 <h2>4. Security</h2>
-<p>The app uses a local server that only listens on your computer (address 127.0.0.1) and refuses requests coming from other websites. Exchanges with the services listed above are encrypted (HTTPS).</p>
+<p>The app uses a local server that only listens on your computer (address 127.0.0.1) and refuses requests coming from other websites. Exchanges with the services listed above are encrypted (HTTPS). The warframe.market session key is encrypted by Windows (data protection for your Windows session) before being saved.</p>
 
 <h2>5. Retention and deletion</h2>
 <p>The data stays on your computer until you delete it. At any time you can:</p>
 <ul>
   <li>delete the saved inventory (Settings › Game data › Advanced options), remove your images (emblem, background) or clear your account ID;</li>
+  <li>sign out of warframe.market (Market page), which deletes the saved session key, and clear the relic history (Relics page);</li>
   <li>open the data folder (Settings › App) and delete it entirely;</li>
   <li>uninstall the app (the data folder is kept by default so you don't lose your settings: delete it afterwards if you wish).</li>
 </ul>

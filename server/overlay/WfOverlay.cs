@@ -1,6 +1,6 @@
-// Overlays en jeu de TennoPath : deux petites fenêtres toujours au premier plan
-// (liste à faire, mission en cours). Leur contenu vient du serveur local de l'application ;
-// elles ne lisent rien dans le jeu et n'y injectent rien.
+// Overlays en jeu de TennoPath : trois petites fenêtres toujours au premier plan
+// (liste à faire, mission en cours, reliques). Leur contenu vient du serveur local de
+// l'application ; elles ne lisent rien dans le jeu et n'y injectent rien.
 // Compilé à la volée par PowerShell (Add-Type) : syntaxe C# 5.
 using System;
 using System.Collections.Generic;
@@ -313,6 +313,21 @@ namespace WfOverlay {
             else FillGrad(g, track, done, cFill1, cFill2, fillAngle);
           }
           y += bh + (r.L > 0 ? 4 : 5) * Sc;
+        } else if (r.K == "R") {
+          // Objet d'une récompense de relique ; le meilleur choix est mis en avant (étoile, couleur du titre)
+          bool best = r.Arg(0) == "1";
+          string rt = r.Arg(2);
+          Font fn = best ? fG : fT;
+          Font fr = best ? fG : fS;
+          SizeF rs = rt.Length > 0 ? g.MeasureString(rt, fr) : new SizeF(0, 0);
+          float indent = 16 * Sc;
+          SizeF s = g.MeasureString(r.Arg(1), fn, (int)(ww - indent - rs.Width - 4 * Sc));
+          if (paint) {
+            using (Brush b = new SolidBrush(best ? cAccent : cMuted)) g.DrawString(best ? "★" : "•", fM, b, x0 - 1 * Sc, y);
+            using (Brush b = new SolidBrush(best ? cAccent : cText)) g.DrawString(r.Arg(1), fn, b, new RectangleF(x0 + indent, y, ww - indent - rs.Width - 4 * Sc, s.Height + 2));
+            if (rt.Length > 0) using (Brush b = new SolidBrush(best ? cText : cMuted)) g.DrawString(rt, fr, b, new RectangleF(x0, y + (best ? 0 : 1 * Sc), ww, rs.Height + 2), right);
+          }
+          y += Math.Max(s.Height, rs.Height) + 3 * Sc;
         } else if (r.K == "C") {
           bool ok = r.Arg(0) == "1";
           string mark = ok ? "✓" : "○";
@@ -347,7 +362,8 @@ namespace WfOverlay {
     const uint MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_NOREPEAT = 0x4000;
 
     string url;
-    OvPanel todo, mission;
+    OvPanel todo, mission, relic;
+    OvPanel[] All { get { return new OvPanel[] { todo, mission, relic }; } }
     volatile bool stop = false;
     int fails = 0;
     public volatile bool OnlyInGame = true;
@@ -368,15 +384,20 @@ namespace WfOverlay {
       using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) sc = g.DpiX / 96f;
       todo = new OvPanel(this, "todo", sc);
       mission = new OvPanel(this, "mission", sc);
+      relic = new OvPanel(this, "relic", sc);
       Rectangle wa = Screen.PrimaryScreen.WorkingArea;
       todo.Location = new Point(wa.Right - todo.Width - (int)(24 * sc), wa.Top + (int)(140 * sc));
       mission.Location = new Point(wa.Right - mission.Width - (int)(24 * sc), wa.Top + (int)(460 * sc));
+      // À gauche : loin du centre de l'écran, où s'affichent les récompenses des reliques
+      relic.Location = new Point(wa.Left + (int)(24 * sc), wa.Top + (int)(180 * sc));
       todo.Show();
       mission.Show();
+      IntPtr h = relic.Handle; // affiché seulement autour des écrans de récompenses
       RegisterHotKey(todo.Handle, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.T);
       RegisterHotKey(todo.Handle, 2, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.M);
       RegisterHotKey(todo.Handle, 3, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.L);
       RegisterHotKey(todo.Handle, 4, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.N);
+      RegisterHotKey(todo.Handle, 5, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.R);
       ui = new System.Windows.Forms.Timer();
       ui.Interval = 1000;
       ui.Tick += delegate { UpdateVisibility(); };
@@ -397,7 +418,7 @@ namespace WfOverlay {
     void UpdateVisibility() {
       bool running;
       bool fg = GameForeground(out running);
-      foreach (OvPanel p in new OvPanel[] { todo, mission }) {
+      foreach (OvPanel p in All) {
         bool show = p.WantVisible && p.Rows.Count > 0 && (!OnlyInGame || !running || fg);
         if (show && !p.Visible) p.Show();
         else if (!show && p.Visible) p.Hide();
@@ -408,7 +429,7 @@ namespace WfOverlay {
     void PollLoop() {
       while (!stop) {
         bool ok = true;
-        foreach (OvPanel p in new OvPanel[] { todo, mission }) {
+        foreach (OvPanel p in All) {
           try {
             string txt = Get("/api/overlay/panel?name=" + p.PanelName);
             OvPanel pp = p;
@@ -450,15 +471,17 @@ namespace WfOverlay {
       else if (id == 2) Action("mission");
       else if (id == 3) Action("lock");
       else if (id == 4) Action("next");
+      else if (id == 5) Action("relic");
     }
 
     public void Action(string what) {
       if (what == "quit-local") { Quit(); return; }
       if (what == "todo") todo.WantVisible = !todo.WantVisible;
       else if (what == "mission") mission.WantVisible = !mission.WantVisible;
+      else if (what == "relic") relic.WantVisible = !relic.WantVisible;
       else if (what == "lock") {
         bool l = !todo.Locked;
-        foreach (OvPanel p in new OvPanel[] { todo, mission }) { p.Locked = l; p.SetClickThrough(l); p.Invalidate(); }
+        foreach (OvPanel p in All) { p.Locked = l; p.SetClickThrough(l); p.Invalidate(); }
       }
       Post("/api/overlay/action?what=" + what);
       if (what == "exit") Quit();
@@ -473,6 +496,7 @@ namespace WfOverlay {
           UnregisterHotKey(todo.Handle, 2);
           UnregisterHotKey(todo.Handle, 3);
           UnregisterHotKey(todo.Handle, 4);
+          UnregisterHotKey(todo.Handle, 5);
           Application.Exit();
         });
       } catch { Environment.Exit(0); }

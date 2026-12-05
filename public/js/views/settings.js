@@ -5,10 +5,11 @@ import { esc, ago, toast, attachSearch, norm, polBadge, openModal } from '../ui.
 import { reloadUserData, rerender } from '../app.js';
 import { appearanceHtml, drawAppearance, overlayColorsHtml, drawOverlayColors } from './appearance.js';
 import { ABOUT, LEGAL_PAGES, donateButton } from '../about.js';
+import { relicMode, setRelicMode, firstRelicChoice } from './relics.js';
 
 // Page Paramètres : liaison au jeu (méthodes, mises à jour automatiques), apparence, overlays,
 // application de bureau, données, à propos (pages juridiques, soutien).
-const SECTIONS = [['langue', 'Langue'], ['liaison', 'Liaison au jeu'], ['apparence', 'Apparence'], ['overlays', 'Overlays en jeu'], ['application', 'Application'], ['donnees', 'Données de jeu'], ['apropos', 'À propos']];
+const SECTIONS = [['langue', 'Langue'], ['liaison', 'Liaison au jeu'], ['apparence', 'Apparence'], ['overlays', 'Overlays en jeu'], ['reliques', 'Reliques'], ['application', 'Application'], ['donnees', 'Données de jeu'], ['apropos', 'À propos']];
 
 let showAdvanced = false;
 
@@ -48,7 +49,9 @@ export function render(el, args = []) {
   const consent = !!cfg.tokenConsent;
   const auto = { mission: true, inventory: true, interval: 0, ...(cfg.autoSync || {}) };
   const ovRaw = cfg.overlay || {};
-  const ov = { locked: false, opacity: 88, onlyInGame: true, ...ovRaw, todo: { visible: true, ...(ovRaw.todo || {}) }, mission: { visible: true, ...(ovRaw.mission || {}) } };
+  const ov = { locked: false, opacity: 88, onlyInGame: true, ...ovRaw, todo: { visible: true, ...(ovRaw.todo || {}) }, mission: { visible: true, ...(ovRaw.mission || {}) }, relic: { visible: true, ...(ovRaw.relic || {}) } };
+  const rMode = relicMode();
+  const rSort = cfg.relics?.sort === 'ducats' ? 'ducats' : 'plat';
   el.innerHTML = `
     <div class="page-head"><div><h1>Paramètres</h1><p>Liaison au compte Warframe, apparence de l'application et des overlays, données du jeu.</p></div>
       <nav class="sec-nav">${SECTIONS.map(([id, l]) => `<a href="#/parametres/${id}" class="chip">${l}</a>`).join('')}</nav></div>
@@ -129,7 +132,8 @@ export function render(el, args = []) {
     <div class="grid c2">
       <div class="card stack">
         <h2>Affichage</h2>
-        <p class="muted">Deux petites fenêtres par-dessus le jeu : votre liste à faire, et la mission en cours (durée, rotation et prochaine récompense, objectifs disponibles ici, puis gains exacts en fin de mission). Elles ne lisent rien dans le jeu et n'y injectent rien.</p>
+        <p class="muted">Trois petites fenêtres par-dessus le jeu : votre liste à faire, la mission en cours (durée, rotation et prochaine récompense, objectifs disponibles ici, puis gains exacts en fin de mission) et, pendant les fissures du Néant, les reliques (objets de l'escouade et leur valeur). Elles ne lisent rien dans la mémoire du jeu et n'y injectent rien.</p>
+        <div id="ov-display"></div>
         <div class="row">
           <button id="ov-start" class="primary">Lancer les overlays</button>
           <button id="ov-stop">Fermer</button>
@@ -138,6 +142,7 @@ export function render(el, args = []) {
         <div class="row">
           <label class="chk"><input type="checkbox" data-ov="todo" ${ov.todo.visible ? 'checked' : ''}> À faire</label>
           <label class="chk"><input type="checkbox" data-ov="mission" ${ov.mission.visible ? 'checked' : ''}> Mission en cours</label>
+          <label class="chk"><input type="checkbox" data-ov="relic" ${ov.relic.visible ? 'checked' : ''}> Reliques</label>
           <label class="chk"><input type="checkbox" data-ov="locked" ${ov.locked ? 'checked' : ''}> Verrouillés (les clics traversent)</label>
         </div>
         <div class="row">
@@ -145,9 +150,37 @@ export function render(el, args = []) {
           <label class="chk">Opacité <input type="range" min="40" max="100" step="5" data-ov="opacity" value="${ov.opacity}"></label>
           <button class="small ghost" id="ov-reset">Replacer à droite de l'écran</button>
         </div>
-        <p class="muted"><small>Raccourcis en jeu : <code>Ctrl+Alt+T</code> à faire · <code>Ctrl+Alt+M</code> mission · <code>Ctrl+Alt+N</code> objectif suivant · <code>Ctrl+Alt+L</code> verrouiller/déverrouiller. Les parties de chaque objectif affichées sur l'overlay se choisissent page « À faire » (icônes d'œil). Déverrouillés, les panneaux se déplacent à la souris (clic droit : menu). Réglez Warframe en <strong>plein écran sans bordure</strong> ou fenêtré : en plein écran exclusif, Windows ne peut rien afficher par-dessus. Le jeu ne publie pas les objets ramassés pendant la mission ; leur liste exacte s'affiche dès la fin de la mission (avec la mise à jour automatique « fin de mission »).</small></p>
+        <p class="muted"><small>Raccourcis en jeu : <code>Ctrl+Alt+T</code> à faire · <code>Ctrl+Alt+M</code> mission · <code>Ctrl+Alt+R</code> reliques · <code>Ctrl+Alt+N</code> objectif suivant · <code>Ctrl+Alt+L</code> verrouiller/déverrouiller. Les parties de chaque objectif affichées sur l'overlay se choisissent page « À faire » (icônes d'œil). Déverrouillés, les panneaux se déplacent à la souris (clic droit : menu). Réglez Warframe en <strong>plein écran sans bordure</strong> ou fenêtré : en plein écran exclusif, Windows ne peut rien afficher par-dessus. Le jeu ne publie pas les objets ramassés pendant la mission ; leur liste exacte s'affiche dès la fin de la mission (avec la mise à jour automatique « fin de mission »).</small></p>
       </div>
       <div class="card">${overlayColorsHtml()}</div>
+    </div>
+    </section>
+
+    <section class="sec" id="sec-reliques">
+    <h2 class="sec-title">Suivi des reliques</h2>
+    <div class="grid c2">
+      <div class="card stack">
+        <h2>Mode</h2>
+        <p class="muted">Pendant les fissures du Néant, à l'écran des récompenses des reliques.</p>
+        <div class="rl-modes" id="rl-modes">
+          ${[
+            ['ocr', "Lecture de l'écran", true, "La zone des récompenses est capturée et lue sur ce PC par la reconnaissance de texte de Windows : les objets de toute l'escouade s'affichent avec leur valeur (platine, ducats) sur l'overlay « Reliques » et la page Reliques, le meilleur choix en tête. Aucune image n'est enregistrée ni envoyée."],
+            ['inventory', "Sans lecture d'écran", false, "Aucune capture : les reliques ouvertes et les objets obtenus sont déduits de l'inventaire synchronisé en fin de mission (synchronisation automatique « fin de mission »). Les objets proposés à l'escouade ne sont pas connus."],
+            ['off', 'Désactivé', false, 'Aucun suivi des reliques.'],
+          ].map(([v, l, rec, d]) => `<label class="rl-mode"><input type="radio" name="rl-mode" value="${v}" ${rMode === v ? 'checked' : ''}><span><strong>${l}</strong>${rec ? ' <span class="chip accent">Recommandé</span>' : ''}<small>${d}</small></span></label>`).join('')}
+        </div>
+      </div>
+      <div class="card stack">
+        <h2>Meilleur choix</h2>
+        <div class="seg" id="rl-sort">
+          <label class="seg-opt"><input type="radio" name="rl-sort" value="plat" ${rSort === 'plat' ? 'checked' : ''}> Le plus de platine</label>
+          <label class="seg-opt"><input type="radio" name="rl-sort" value="ducats" ${rSort === 'ducats' ? 'checked' : ''}> Le plus de ducats</label>
+        </div>
+        <h2 style="margin-top:8px">Essai de lecture</h2>
+        <p class="muted">Vérifiez la lecture sur une capture de l'écran des récompenses (touches Win + Impr. écran pendant une fissure). La capture est lue sur ce PC, puis le fichier temporaire est supprimé.</p>
+        <div class="row"><label class="btn small">Choisir une capture…<input type="file" id="rl-test" accept="image/png,image/jpeg" hidden></label><a class="btn small ghost" href="#/reliques">Page Reliques</a></div>
+        <div id="rl-test-out"></div>
+      </div>
     </div>
     </section>
 
@@ -274,7 +307,7 @@ export function render(el, args = []) {
   };
   el.querySelectorAll('[data-ov]').forEach((inp) => inp.addEventListener('change', () => {
     const k = inp.dataset.ov;
-    if (k === 'todo' || k === 'mission') ovSave({ [k]: { visible: inp.checked } });
+    if (k === 'todo' || k === 'mission' || k === 'relic') ovSave({ [k]: { visible: inp.checked } });
     else if (k === 'opacity') ovSave({ opacity: +inp.value });
     else ovSave({ [k]: inp.checked });
   }));
@@ -291,16 +324,44 @@ export function render(el, args = []) {
       toast(err.message, 'bad');
     }
   });
-  el.querySelector('#ov-reset').addEventListener('click', () => ovSave({ todo: { resetPos: true }, mission: { resetPos: true } }).then(() => toast('Positions réinitialisées : relancez les overlays pour les appliquer.')));
+  el.querySelector('#ov-reset').addEventListener('click', () => ovSave({ todo: { resetPos: true }, mission: { resetPos: true }, relic: { resetPos: true } }).then(() => toast('Positions réinitialisées : relancez les overlays pour les appliquer.')));
   el.querySelector('#ov-start').addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    // Première activation : choix du suivi des reliques (lecture d'écran proposée en priorité)
+    await firstRelicChoice();
+    syncRelicRadios(el);
     try {
       drawOverlay(el, await api.overlayStart());
       toast('Overlays lancés (quelques secondes pour apparaître).');
     } catch (err) {
       toast(err.message, 'bad');
     }
-    e.currentTarget.disabled = false;
+    btn.disabled = false;
+  });
+  // Suivi des reliques
+  el.querySelectorAll('input[name="rl-mode"]').forEach((inp) => inp.addEventListener('change', async () => {
+    try {
+      const st = await setRelicMode(inp.value);
+      if (st) toast(st.cfg.mode === inp.value ? 'Réglage enregistré.' : "Suivi des reliques sans lecture d'écran.");
+    } catch (err) {
+      toast(err.message, 'bad');
+    }
+    syncRelicRadios(el);
+  }));
+  el.querySelector('#rl-sort').addEventListener('change', async (e) => {
+    try {
+      const st = await api.relicConfig({ sort: e.target.value });
+      S.config.relics = { ...(S.config.relics || {}), sort: st.cfg.sort };
+      toast('Réglage enregistré.');
+    } catch (err) {
+      toast(err.message, 'bad');
+    }
+  });
+  el.querySelector('#rl-test').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) testRelicCapture(el.querySelector('#rl-test-out'), file);
   });
   el.querySelector('#ov-stop').addEventListener('click', async () => drawOverlay(el, await api.overlayStop()));
 
@@ -357,6 +418,13 @@ async function drawDesktop(el) {
 function drawOverlay(el, st) {
   const box = el.querySelector('#ov-status');
   if (!box || !st) return;
+  const disp = el.querySelector('#ov-display');
+  if (disp) {
+    const html = st.display === 'fullscreen'
+      ? '<div class="notice bad">Warframe est réglé en plein écran exclusif : Windows ne peut rien afficher par-dessus le jeu, et l\'écran des reliques ne peut pas être lu. Choisissez le mode d\'affichage sans bordure (borderless) ou fenêtré dans les options d\'affichage du jeu.</div>'
+      : '';
+    if (disp.innerHTML !== html) disp.innerHTML = html;
+  }
   box.className = 'chip ' + (st.connected ? 'good' : st.running ? 'accent' : '');
   box.textContent = st.connected ? '✓ affichés' : st.running ? 'démarrage…' : st.error ? 'erreur : ' + st.error : 'fermés';
 }
@@ -376,6 +444,29 @@ function drawLive(el, d) {
     lines.push(`Dernière mission : ${esc(d.lastMission.title || '')}${g.length ? ' — ' + g.map((x) => '+' + x.delta + ' ' + esc(x.name)).join(', ') : ''}`);
   }
   box.innerHTML = lines.map((l) => `<small>${l}</small>`).join('<br>');
+}
+
+// Boutons du mode des reliques : alignés sur le mode réellement appliqué (avertissement refusé…).
+function syncRelicRadios(el) {
+  const m = relicMode();
+  el.querySelectorAll('input[name="rl-mode"]').forEach((i) => (i.checked = i.value === m));
+}
+
+// Lecture d'essai d'une capture de l'écran des récompenses.
+async function testRelicCapture(out, file) {
+  out.innerHTML = '<p class="muted">Lecture de la capture…</p>';
+  try {
+    const r = await api.relicTest(file);
+    const items = r.items || [];
+    out.innerHTML = `
+      ${items.length
+        ? `<div class="notice info">${items.length} objet${items.length > 1 ? 's' : ''} reconnu${items.length > 1 ? 's' : ''} :</div>
+           <ul class="rl-warn">${items.map((it, i) => `<li>${it.best ? '★ ' : ''}<strong translate="no">${esc(it.name)}</strong> <span class="muted">${esc([it.plat != null ? it.plat + ' pl' : null, it.ducats != null ? it.ducats + ' du' : null].filter(Boolean).join(' · '))}</span><br><small class="muted">Texte lu : <span translate="no">« ${esc(r.read[i]?.text || '')} »</span> (${r.read[i]?.score ?? '?'} %)</small></li>`).join('')}</ul>`
+        : '<div class="notice bad">Aucun objet reconnu. Vérifiez que la capture montre l\'écran des récompenses des reliques, en plein écran.</div>'}
+      <details><summary class="muted"><small>Texte lu (${esc(r.size?.join('×') || '')}, ${r.passes} lecture${r.passes > 1 ? 's' : ''}, langue ${esc(r.lang || '')})</small></summary><pre class="rl-raw" translate="no">${esc((r.lines || []).join('\n'))}</pre></details>`;
+  } catch (e) {
+    out.innerHTML = `<div class="notice bad">${esc(e.message)}</div>`;
+  }
 }
 
 // Saisie manuelle des mods : dernier recours, uniquement dans une fenêtre dédiée.

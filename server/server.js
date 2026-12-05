@@ -16,6 +16,8 @@ import { startOverlay, stopOverlay, overlayStatus, overlayCfg, setOverlayCfg, ov
 import { ensureIcons, iconFile } from './assets.js';
 import { getTheme, saveTheme } from './theme.js';
 import { desktop, desktopInfo, setDesktop, openDataFolder } from './desktop.js';
+import * as wfm from './wfm.js';
+import { startRelics, relicStatus, relicHistory, setRelicCfg, testScan, clearRelicHistory } from './relics.js';
 
 const PORT = Number(process.env.PORT) || 4377;
 const PUBLIC = path.join(ROOT, 'public');
@@ -115,6 +117,16 @@ function titleName(uid, titles) {
   if (fr) return fr;
   const last = String(uid).split('/').pop().replace(/Title$/, '');
   return last.replace(/([a-z])([A-Z])/g, '$1 $2').trim() || null;
+}
+
+// Appel vers warframe.market : erreur renvoyée à la page avec un code HTTP adapté.
+async function wrap(fn) {
+  try {
+    return await fn();
+  } catch (e) {
+    const s = e.status;
+    return R(s === 400 || s === 401 || s === 403 || s === 404 || s === 409 || s === 429 ? s : 502, { error: e.message });
+  }
 }
 
 async function readJsonBody(req) {
@@ -273,6 +285,34 @@ const routes = {
     const body = await readJsonBody(req);
     return cachedPrices(body.slugs || []);
   },
+  // --- Page Marché : catalogue, annonces d'un objet, compte warframe.market
+  'GET /api/market/catalog': async () => wrap(() => wfm.marketCatalog()),
+  'GET /api/market/orders': async (req, res, url) => wrap(() => wfm.itemOrders(url.searchParams.get('slug') || '', { force: url.searchParams.get('force') === '1' })),
+  'GET /api/market/stats': async (req, res, url) => wrap(() => wfm.itemStats(url.searchParams.get('slug') || '', { force: url.searchParams.get('force') === '1' })),
+  'GET /api/market/account': async (req, res, url) => wrap(() => (url.searchParams.get('refresh') === '1' ? wfm.me() : wfm.accountInfo())),
+  'POST /api/market/login': async (req) => {
+    const body = await readJsonBody(req);
+    return wrap(() => wfm.login(body.email, body.password));
+  },
+  'POST /api/market/logout': async () => wrap(() => wfm.logout()),
+  'POST /api/market/status': async (req) => {
+    const body = await readJsonBody(req);
+    return wrap(() => wfm.setStatusMode(body.mode));
+  },
+  'GET /api/market/my-orders': async () => wrap(() => wfm.myOrders()),
+  'POST /api/market/order': async (req) => {
+    const body = await readJsonBody(req);
+    return wrap(() => wfm.createOrder(body));
+  },
+  'PATCH /api/market/order': async (req, res, url) => {
+    const body = await readJsonBody(req);
+    return wrap(() => wfm.updateOrder(url.searchParams.get('id'), body));
+  },
+  'DELETE /api/market/order': async (req, res, url) => wrap(() => wfm.deleteOrder(url.searchParams.get('id'))),
+  'POST /api/market/order/close': async (req, res, url) => {
+    const body = await readJsonBody(req);
+    return wrap(() => wfm.closeOrder(url.searchParams.get('id'), body.quantity));
+  },
   // --- Profil : quêtes et cosmétiques (équipements et planètes : calculés dans le navigateur)
   'GET /api/collection': async () => {
     if (!dataState.catalog) return R(503, { error: 'Données en préparation' });
@@ -311,6 +351,43 @@ const routes = {
       overlay: overlayStatus(),
       inventoryAt: getStoredInventory()?.importedAt || null,
     };
+  },
+  // --- Suivi des reliques (écran des récompenses, historique)
+  'GET /api/relics': async () => ({ ...relicStatus(), history: relicHistory(80) }),
+  'POST /api/relics/config': async (req) => {
+    const body = await readJsonBody(req);
+    try {
+      return setRelicCfg(body);
+    } catch (e) {
+      return R(e.status || 400, { error: e.message });
+    }
+  },
+  'DELETE /api/relics/history': async () => {
+    clearRelicHistory();
+    return { ok: true };
+  },
+  // Lecture d'essai sur une capture d'écran (PNG ou JPEG) choisie par le joueur
+  'POST /api/relics/test': async (req, res) => {
+    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg' }[String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase()];
+    if (!ext) return R(415, { error: 'Choisissez une capture d\'écran PNG ou JPEG.' });
+    const MAX = 40 * 1024 * 1024;
+    if (+req.headers['content-length'] > MAX) {
+      res.setHeader('Connection', 'close');
+      req.resume();
+      return R(413, { error: 'Image trop lourde (40 Mo maximum).' });
+    }
+    let buf;
+    try {
+      buf = await readRaw(req, MAX);
+    } catch {
+      return R(413, { error: 'Image trop lourde (40 Mo maximum).' });
+    }
+    if (!buf.length || !IMG_MAGIC[ext](buf)) return R(400, { error: "Ce fichier n'est pas une image valide." });
+    try {
+      return await testScan(buf, ext);
+    } catch (e) {
+      return R(500, { error: e.message });
+    }
   },
   'POST /api/overlay/start': async () => {
     try {
@@ -471,3 +548,5 @@ ensureData();
 setTimeout(() => ensureIcons().catch(() => {}), 4000);
 startGameLog();
 startAutoSync();
+wfm.startWfm();
+startRelics();

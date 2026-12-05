@@ -7,8 +7,10 @@ import * as profil from './views/profil.js';
 import * as todo from './views/todo.js';
 import * as dashboard from './views/dashboard.js';
 import * as inventory from './views/inventory.js';
+import * as market from './views/market.js';
 import * as builder from './views/builder.js';
 import * as missions from './views/missions.js';
+import * as relics from './views/relics.js';
 import * as farm from './views/farm.js';
 import * as settings from './views/settings.js';
 import * as legal from './views/legal.js';
@@ -16,7 +18,7 @@ import { donateButton } from './about.js';
 import { setLang, tr } from './i18n.js';
 import { startDomTranslation } from './i18n-dom.js';
 
-const ROUTES = { '': dashboard, completion: profil, todo, inventaire: inventory, builds: builder, missions, farm, parametres: settings, legal };
+const ROUTES = { '': dashboard, completion: profil, todo, inventaire: inventory, marche: market, builds: builder, missions, reliques: relics, farm, parametres: settings, legal };
 // Anciennes adresses : « profil » est devenu « completion », « liaison » une section des paramètres.
 const ALIASES = { profil: ['completion'], liaison: ['parametres', 'liaison'] };
 // Entrée du menu mise en surbrillance pour les pages sans entrée propre.

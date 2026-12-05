@@ -1,4 +1,5 @@
-// Compile les programmes C# de l'application (lecteur du jeton de session, overlays) avec le
+// Compile les programmes C# de l'application (lecteur du jeton de session, overlays, lecture de
+// l'écran des reliques) avec le
 // compilateur de .NET Framework fourni avec Windows, puis les signe si un certificat est configuré
 // (voir scripts/sign.cjs). Résultat : server/native/bin/*.exe, inclus dans l'application installée.
 import { execFileSync } from 'node:child_process';
@@ -6,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { NATIVE_TARGETS } from '../server/native.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -45,6 +47,7 @@ fs.writeFileSync(INFO, [
 const TARGETS = [
   { out: 'WfTokenScan.exe', src: 'server/native/WfTokenScan.cs', args: ['/target:exe', '/platform:x64'], desc: 'TennoPath - lecture du jeton de session' },
   { out: 'WfOverlay.exe', src: 'server/overlay/WfOverlay.cs', args: ['/target:winexe', '/platform:anycpu', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', ...icon], desc: 'TennoPath - overlays en jeu' },
+  { out: 'WfRelicScan.exe', src: path.relative(ROOT, NATIVE_TARGETS.WfRelicScan.src), args: NATIVE_TARGETS.WfRelicScan.args, desc: "TennoPath - lecture de l'écran des reliques" },
 ];
 
 for (const t of TARGETS) {

@@ -1,20 +1,22 @@
 // Overlays en jeu : lancement de la petite application Windows (server/overlay/) et contenu
-// des deux panneaux (liste à faire, mission en cours), envoyé sous forme de lignes de texte :
+// des trois panneaux (liste à faire, mission en cours, reliques), envoyé sous forme de lignes de texte :
 //   CFG|visible|verrouillé|opacité|x|y|seulementEnJeu||quitter
 //   COL|fond1|fond2|angle|titre|texte|secondaire|fondBarre|barre1|barre2|angle|atteint|bordure (couleurs hexadécimales)
 //   H|titre   T|texte   S|texte secondaire   D (séparateur)
 //   P|libellé|valeur|max|texte à droite (barre de progression)
 //   C|1 ou 0|libellé|texte à droite (case cochée ou non)
 //   G|nom de l'objectif|texte à droite   B|valeur|max (barre seule)   K|intitulé de partie
+//   R|1 ou 0|libellé|texte à droite (objet d'une récompense ; 1 : meilleur choix)
 //   Un chiffre après le code décale la ligne vers la droite (P1, C1… : matériaux d'un schéma).
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { ROOT, getConfig, setConfig } from './util.js';
 import { dataState } from './data.js';
-import { gameState, realTime } from './gamelog.js';
+import { gameState, realTime, displayMode } from './gamelog.js';
 import { getTodos } from './progress.js';
 import { computeTodoList } from './goals.js';
 import { getStoredInventory, getStoredProfile } from './profile.js';
+import { relicActive, relicPanelLines } from './relics.js';
 import { nativeExe } from './native.js';
 import { syncState, autoCfg } from './autosync.js';
 import { missionFR, planetFR } from '../public/js/engine/constants.js';
@@ -22,7 +24,8 @@ import { overlayColors, isGradient } from '../public/js/theme.js';
 import { getTheme } from './theme.js';
 import { tr, lang, locale } from '../public/js/i18n.js';
 
-const DEFAULT = { todo: { visible: true, x: null, y: null }, mission: { visible: true, x: null, y: null }, locked: false, opacity: 88, onlyInGame: true, focus: null };
+const PANELS = ['todo', 'mission', 'relic'];
+const DEFAULT = { todo: { visible: true, x: null, y: null }, mission: { visible: true, x: null, y: null }, relic: { visible: true, x: null, y: null }, locked: false, opacity: 88, onlyInGame: true, focus: null };
 
 export const overlayState = { proc: null, startedAt: null, lastPoll: null, error: null, exiting: false };
 
@@ -33,6 +36,7 @@ export function overlayCfg() {
     ...c,
     todo: { ...DEFAULT.todo, ...(c.todo || {}) },
     mission: { ...DEFAULT.mission, ...(c.mission || {}) },
+    relic: { ...DEFAULT.relic, ...(c.relic || {}) },
   };
 }
 
@@ -43,7 +47,7 @@ export function setOverlayCfg(patch) {
   if (Number.isFinite(+patch.opacity) && patch.opacity !== null && patch.opacity !== '') next.opacity = Math.max(30, Math.min(100, Math.round(+patch.opacity)));
   // Objectif détaillé suivi sur l'overlay (les autres n'y ont qu'une ligne)
   if ('focus' in patch) next.focus = typeof patch.focus === 'string' && patch.focus ? patch.focus.slice(0, 60) : null;
-  for (const p of ['todo', 'mission']) {
+  for (const p of PANELS) {
     const v = patch[p];
     if (!v || typeof v !== 'object') continue;
     next[p] = { ...cur[p] };
@@ -65,8 +69,10 @@ export function overlayStatus() {
     connected: !!overlayState.proc && !!overlayState.lastPoll && Date.now() - overlayState.lastPoll < 6000,
     error: overlayState.error,
     cfg: overlayCfg(),
+    display: displayMode(),
   };
 }
+
 
 export function startOverlay(port) {
   if (overlayState.proc) return overlayStatus();
@@ -110,7 +116,7 @@ export function stopOverlay() {
 // Action venant des raccourcis clavier ou du menu des fenêtres.
 export function overlayAction(what) {
   const c = overlayCfg();
-  if (what === 'todo' || what === 'mission') setOverlayCfg({ [what]: { visible: !c[what].visible } });
+  if (PANELS.includes(what)) setOverlayCfg({ [what]: { visible: !c[what].visible } });
   else if (what === 'lock') setOverlayCfg({ locked: !c.locked });
   else if (what === 'next') {
     const goals = todosNow().filter((t) => t.type === 'goal' && t.ov.show);
@@ -177,7 +183,9 @@ function todoLine(t) {
 function cfgLine(panel) {
   const c = overlayCfg();
   const p = c[panel];
-  return `CFG|${p.visible ? 1 : 0}|${c.locked ? 1 : 0}|${c.opacity}|${p.x ?? -99999}|${p.y ?? -99999}|${c.onlyInGame ? 1 : 0}||${overlayState.exiting ? 1 : 0}`;
+  // Panneau des reliques : affiché seulement autour des écrans de récompenses (15 min).
+  const visible = p.visible && (panel !== 'relic' || relicActive());
+  return `CFG|${visible ? 1 : 0}|${c.locked ? 1 : 0}|${c.opacity}|${p.x ?? -99999}|${p.y ?? -99999}|${c.onlyInGame ? 1 : 0}||${overlayState.exiting ? 1 : 0}`;
 }
 
 // Couleurs des panneaux : celles de l'appli, ou celles choisies pour les overlays (Paramètres).
@@ -374,12 +382,16 @@ export function missionPanel() {
   return out.join('\n');
 }
 
+export function relicPanel() {
+  return [cfgLine('relic'), colLine(), ...relicPanelLines()].join('\n');
+}
+
 // Champs de texte de chaque type de ligne, traduits dans la langue de l'interface.
-const TEXT_FIELDS = { H: [0], T: [0], S: [0], K: [0], G: [0, 1], P: [0, 3], C: [1, 2] };
+const TEXT_FIELDS = { H: [0], T: [0], S: [0], K: [0], G: [0, 1], P: [0, 3], C: [1, 2], R: [1, 2] };
 
 export function panelText(name) {
   overlayState.lastPoll = Date.now();
-  const text = name === 'mission' ? missionPanel() : todoPanel();
+  const text = name === 'mission' ? missionPanel() : name === 'relic' ? relicPanel() : todoPanel();
   // « L|en » : langue des textes propres aux fenêtres (menu, aide au déplacement).
   const lines = [`L|${lang()}`];
   for (const line of text.split('\n')) {

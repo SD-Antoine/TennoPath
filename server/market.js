@@ -15,17 +15,34 @@ function persist() {
   saveTimer = setTimeout(() => writeJSON(CACHE_FILE, Object.fromEntries(cache)), 2000);
 }
 
-let chain = Promise.resolve();
+// File d'attente commune à tous les appels à warframe.market (~3 requêtes/s au maximum).
+// urgent : passe devant (actions de la page Marché, pendant un long chargement de prix).
+const queue = [];
+let pumping = false;
 let lastCall = 0;
-function throttled(fn) {
-  const run = chain.then(async () => {
+export function throttled(fn, { urgent = false } = {}) {
+  return new Promise((resolve, reject) => {
+    const job = { fn, resolve, reject };
+    if (urgent) queue.unshift(job);
+    else queue.push(job);
+    pump();
+  });
+}
+async function pump() {
+  if (pumping) return;
+  pumping = true;
+  while (queue.length) {
     const wait = Math.max(0, lastCall + 360 - Date.now());
     if (wait) await sleep(wait);
+    const job = queue.shift();
     lastCall = Date.now();
-    return fn();
-  });
-  chain = run.catch(() => {});
-  return run;
+    try {
+      job.resolve(await job.fn());
+    } catch (e) {
+      job.reject(e);
+    }
+  }
+  pumping = false;
 }
 
 function summarize(slug, data) {
@@ -82,8 +99,20 @@ async function fetchStats(slug) {
   if (res.status === 404) return { avg30: {}, vol30: {} };
   if (!res.ok) throw new Error(`statistiques HTTP ${res.status}`);
   const json = await res.json();
-  return average30(json.payload);
+  return { ...average30(json.payload), series: dailySeries(json.payload) };
 }
+
+// Ventes conclues jour par jour sur 90 jours (graphique de la page Marché), par rang ou raffinement.
+export function dailySeries(stats) {
+  const out = {};
+  for (const d of stats?.statistics_closed?.['90days'] || []) {
+    const k = d.subtype ? d.subtype : d.mod_rank != null ? String(d.mod_rank) : 'any';
+    (out[k] = out[k] || []).push({ d: String(d.datetime).slice(0, 10), avg: d.avg_price ?? d.median ?? null, med: d.median ?? null, min: d.min_price ?? null, max: d.max_price ?? null, vol: d.volume || 0 });
+  }
+  return out;
+}
+
+const series = new Map(); // séries de 90 jours : en mémoire seulement (le fichier de cache reste léger)
 
 // Clé de prix : "slug", "slug@r10" (rang exact) ou "slug@radiant" (raffinement d'une relique).
 export function parseKey(key) {
@@ -125,8 +154,9 @@ export async function getPrice(key, { force = false } = {}) {
     const s = cache.get('stats:' + slug);
     if (!s || force || Date.now() - s.t >= STATS_TTL_MS) {
       try {
-        const st = await throttled(() => fetchStats(slug));
+        const { series: ser, ...st } = await throttled(() => fetchStats(slug));
         cache.set('stats:' + slug, { t: Date.now(), ...st });
+        series.set(slug, { t: Date.now(), ser });
         persist();
       } catch (e) {
         console.warn(`[marché] moyenne 30 j indisponible pour ${slug} : ${e.message}`);
@@ -134,6 +164,33 @@ export async function getPrice(key, { force = false } = {}) {
     }
   }
   return merged(key);
+}
+
+// Moyenne et volume des ventes sur 30 jours d'un objet (page Marché), avec le même cache.
+export async function getStats(slug, { force = false } = {}) {
+  const key = 'stats:' + slug;
+  const s = cache.get(key);
+  const ser = series.get(slug);
+  if (s && ser && !force && Date.now() - ser.t < STATS_TTL_MS) return { ...s, series: ser.ser };
+  const { series: fresh, ...st } = await throttled(() => fetchStats(slug), { urgent: true });
+  const out = { t: Date.now(), ...st };
+  cache.set(key, out);
+  series.set(slug, { t: out.t, ser: fresh || {} });
+  persist();
+  return { ...out, series: fresh || {} };
+}
+
+// Prix rapide (écran des reliques, quelques secondes pour choisir) : ordres de vente seulement,
+// en priorité dans la file ; la moyenne sur 30 jours est ajoutée si elle est déjà en cache.
+export async function quickPrice(slug) {
+  if (!parseKey(slug)) return null;
+  let o = cache.get(slug);
+  if (!o || Date.now() - o.t >= TTL_MS) {
+    o = await throttled(() => fetchOrders(slug), { urgent: true });
+    cache.set(slug, o);
+    persist();
+  }
+  return merged(slug);
 }
 
 export function cachedPrices(slugs) {

@@ -87,6 +87,8 @@ let win = null;
 let tray = null;
 let port = 4377;
 let quitting = false;
+let wfmMod = null; // module du compte warframe.market (statut à remettre à « invisible » en quittant)
+let wfmStopped = false;
 const ICON = () => path.join(ASSETS, 'icon.ico');
 
 function openWindow({ minimized = false } = {}) {
@@ -304,8 +306,16 @@ async function start() {
       saveSettings();
     }
   });
-  app.on('before-quit', () => {
+  app.on('before-quit', (e) => {
     quitting = true;
+    // Compte warframe.market connecté : statut « invisible » envoyé avant de fermer.
+    if (wfmMod && !wfmStopped) {
+      wfmStopped = true;
+      if (wfmMod.stopWfm()) {
+        e.preventDefault();
+        setTimeout(() => app.quit(), 400);
+      }
+    }
   });
 
   await app.whenReady();
@@ -329,6 +339,7 @@ async function start() {
   };
   const { serverReady } = await import('../server/server.js');
   await serverReady;
+  wfmMod = await import('../server/wfm.js');
 
   createTray();
   applyLoginItem();
