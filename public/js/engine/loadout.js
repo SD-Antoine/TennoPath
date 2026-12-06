@@ -7,15 +7,15 @@ import { computeFrame } from './frame.js';
 import { computeWeapon } from './weapon.js';
 import { computeCompanion, COMPANION_KIND_FR } from './companion.js';
 
-const oidOf = (x) => x?.$oid || x?.oid || (typeof x === 'string' ? x : null);
-const fpLevel = (fp) => {
+export const oidOf = (x) => x?.$oid || x?.oid || (typeof x === 'string' ? x : null);
+export const fpLevel = (fp) => {
   try {
     return (typeof fp === 'string' ? JSON.parse(fp) : fp)?.lvl || 0;
   } catch {
     return 0;
   }
 };
-const INV_KEYS = ['Suits', 'LongGuns', 'Pistols', 'Melee', 'KubrowPets', 'MoaPets', 'Sentinels', 'SentinelWeapons', 'SpecialItems'];
+export const INV_KEYS = ['Suits', 'LongGuns', 'Pistols', 'Melee', 'KubrowPets', 'MoaPets', 'Sentinels', 'SentinelWeapons', 'SpecialItems'];
 const NO_CONDS = {};
 
 // Mods posés sur un objet (configuration n° cfg). Les mods non classés sont référencés par leur
@@ -61,7 +61,7 @@ function toBuild(item, kind, mods) {
 }
 
 // --- Armes modulaires (Zaw, kitguns) -----------------------------------------------------
-function modularPart(uid) {
+export function modularPart(uid) {
   const M = S.bundle?.modular;
   if (!M || !uid) return null;
   return M.parts[uid] || M.parts[M.alias[String(uid).split('/').pop().replace(/Primary|Secondary/g, 'X')]] || null;
@@ -107,7 +107,7 @@ export function modularWeapon(entry, slot) {
 }
 
 // --- Compagnons -------------------------------------------------------------------------
-function companionItem(entry) {
+export function companionItem(entry) {
   if (!entry) return null;
   const direct = S.idx.companions[entry.ItemType];
   if (direct) return direct;

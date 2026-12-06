@@ -7,8 +7,11 @@
 //   "EndOfMatch.lua: DbUpdateComplete"               récompenses enregistrées sur le serveur du jeu
 //   "...inventory.php..."                            le jeu vient de recharger l'inventaire
 //   "Main Shutdown Complete."                        fermeture du jeu
-//   "Script [Info]: Relic rewards initialized"       écran des récompenses des reliques (fissures)
-//   "Script [Info]: Got rewards"                     … objets de l'escouade affichés
+//   "VoidProjections: OpenVoidProjectionRewardScreenRMI", "ProjectionRewardChoice.lua: Relic rewards
+//      initialized"                                  écran des récompenses des reliques (fissures)
+//   "ProjectionRewardChoice.lua: Got rewards"        … objets de toute l'escouade affichés
+//   "VoidProjections: <compte> gets reward <objet>"  objet tiré par la relique du joueur
+//   "ResourceLoader … (/Lotus/Types/Game/Projections/…)"  reliques équipées par l'escouade
 //   "Process Command-line: ... -language:fr"         langue du jeu (noms lus à l'écran)
 //   "Gfx [Info]: Borderless mode. ..."               mode d'affichage (plein écran exclusif : pas d'overlay)
 import fs from 'node:fs';
@@ -32,6 +35,7 @@ export const gameState = {
   lang: null, // langue du jeu (option -language: de la ligne de commande)
   display: null, // 'borderless', 'fullscreen' ou 'windowed' d'après le journal
   relicScreenT: null, // dernier écran des récompenses des reliques (horodatage du journal)
+  relicPlayers: [], // joueurs dont l'objet est arrivé sur cet écran (identifiants de compte)
 };
 
 let pos = 0;
@@ -49,12 +53,22 @@ export function realTime(t) {
 }
 
 function resetSession() {
-  Object.assign(gameState, { running: false, player: null, baseTime: null, lastLogT: 0, pendingName: null, mission: null, missionsThisSession: 0, lang: null, display: null, relicScreenT: null });
+  Object.assign(gameState, { running: false, player: null, baseTime: null, lastLogT: 0, pendingName: null, mission: null, missionsThisSession: 0, lang: null, display: null, relicScreenT: null, relicPlayers: [] });
   collecting = null;
 }
 
 function emit(name, payload) {
   if (live) game.emit(name, payload);
+}
+
+// Un seul événement par écran des récompenses (plusieurs lignes l'annoncent).
+function relicScreen(t, m0) {
+  const fresh = gameState.relicScreenT == null || t - gameState.relicScreenT > 6;
+  gameState.relicScreenT = t;
+  if (!fresh) return;
+  gameState.relicPlayers = [];
+  if (m0) m0.relicRounds++;
+  emit('relicScreen', { t, mission: m0 });
 }
 
 function startMission(header, info, t) {
@@ -76,6 +90,7 @@ function startMission(header, info, t) {
     lastRewardT: null,
     endT: null,
     relicRounds: 0, // écrans des récompenses des reliques pendant cette mission
+    relics: [], // reliques de l'escouade (identifiants du jeu), d'après les chargements du journal
     success: null,
     credits: null,
     saved: false,
@@ -103,15 +118,29 @@ function handle(t, cat, level, msg) {
     gameState.display = d.startsWith('borderless') ? 'borderless' : d.startsWith('windowed') ? 'windowed' : 'fullscreen';
     return;
   }
-  // Écran des récompenses des reliques : deux lignes à quelques dixièmes de seconde d'intervalle ;
-  // un seul événement par écran.
-  if (cat === 'Script' && /^(Relic rewards initialized|Got rewards)\b/.test(msg)) {
-    const fresh = gameState.relicScreenT == null || t - gameState.relicScreenT > 6;
-    gameState.relicScreenT = t;
-    if (fresh) {
-      if (m0) m0.relicRounds++;
-      emit('relicScreen', { t, mission: m0 });
-    } else emit('relicScreenUpdate', { t, mission: m0 });
+  // Écran des récompenses des reliques : ouverture (deux lignes à quelques millisecondes d'intervalle,
+  // un seul événement), objets de toute l'escouade reçus, fermeture. Le journal donne aussi l'objet
+  // tiré par la relique du joueur (pas celui des autres joueurs).
+  if (cat === 'Sys' && msg.startsWith('VoidProjections: ')) {
+    if (msg.includes('OpenVoidProjectionRewardScreenRMI')) relicScreen(t, m0);
+    else if ((m = msg.match(/^VoidProjections: ([0-9a-f]{24}) gets reward (\S+)/))) {
+      emit('relicReward', { t, accountId: m[1], uid: m[2].replace('/Lotus/StoreItems/', '/Lotus/'), mission: m0 });
+    } else if ((m = msg.match(/got reward info from ([0-9a-f]{24})/i))) {
+      // joueurs de l'escouade dont l'objet est arrivé (nombre de cartes à lire)
+      if (!gameState.relicPlayers.includes(m[1])) gameState.relicPlayers.push(m[1]);
+    }
+    return;
+  }
+  if (cat === 'Script' && (m = msg.match(/^(?:ProjectionRewardChoice\.lua: )?(Relic rewards initialized|Got rewards|Relic reward screen shut down)\b/))) {
+    if (m[1] === 'Relic rewards initialized') relicScreen(t, m0);
+    else if (m[1] === 'Got rewards') emit('relicScreenUpdate', { t, mission: m0 });
+    else emit('relicScreenClosed', { t, mission: m0 });
+    return;
+  }
+  // Reliques équipées par l'escouade : chargées au début de la mission (et à chaque nouvelle relique
+  // dans les fissures sans fin).
+  if (cat === 'Sys' && m0 && (m = msg.match(/^ResourceLoader \S+ \((\/Lotus\/Types\/Game\/Projections\/\w+)\)/))) {
+    if (!m0.relics.includes(m[1])) m0.relics.push(m[1]);
     return;
   }
   if ((m = msg.match(/^Logged in (\S+)/))) {

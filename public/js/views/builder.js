@@ -10,6 +10,7 @@ import { computeFrame, frameScore, FRAME_PROFILES, defaultProfile } from '../eng
 import { autoConfigure } from '../engine/optimizer.js';
 import { computeCompanion, companionScore, COMPANION_PROFILES, COMPANION_KIND_FR } from '../engine/companion.js';
 import { companionModScope } from '../engine/build.js';
+import { resolveItem, isModularId } from '../engine/arsenal.js';
 
 export const st = {
   itemId: null,
@@ -30,7 +31,8 @@ const SUB = { A: 'Mes mods', B: 'Tous les mods' };
 
 // Warframe, arme ou compagnon par identifiant.
 export function lookupItem(id) {
-  return S.idx.frames[id] || S.idx.weapons[id] || S.idx.companions?.[id] || null;
+  // Zaw, kitgun, MOA ou molosse assemblé dans la page Simulation d'arsenal.
+  return S.idx.frames[id] || S.idx.weapons[id] || S.idx.companions?.[id] || (isModularId(id) ? resolveItem(id) : null);
 }
 export function curItem() {
   return lookupItem(st.itemId);
@@ -111,6 +113,53 @@ export function selectItem(id) {
   ensureBuilds();
 }
 
+// Emplacement d'un arsenal modifié ici (page Simulation d'arsenal) : le build de l'emplacement
+// est chargé dans A et B ; le bandeau du haut l'enregistre dans l'arsenal ou y revient.
+// t = { arsenalId, arsenalName, slot, slotLabel, itemId, build, readOnly }
+export function editForArsenal(t) {
+  if (!lookupItem(t.itemId)) return toast('Équipement introuvable.', 'bad');
+  selectItem(t.itemId);
+  st.builds = { A: cloneBuild(t.build), B: cloneBuild(t.build) };
+  st.saved = { A: null, B: null };
+  st.arsenal = t;
+  location.hash = '#/builds/' + encodeURIComponent(t.itemId);
+}
+
+function arsenalBanner() {
+  const t = st.arsenal;
+  if (!t || t.itemId !== st.itemId) return '';
+  return `<div class="notice info ar-edit-banner">
+    <div><strong>${t.readOnly ? 'Préréglage du jeu' : 'Arsenal'} : <span translate="no">${esc(t.arsenalName)}</span></strong> · ${esc(t.slotLabel)}${t.readOnly ? ' · lecture seule' : ''}</div>
+    <div class="row">
+      ${t.readOnly ? '' : `<button class="small primary" data-arsenal-save="A">Enregistrer le build A dans l'arsenal</button><button class="small" data-arsenal-save="B">Enregistrer le build B dans l'arsenal</button>`}
+      <button class="small ghost" data-arsenal-back>Revenir à l'arsenal</button>
+    </div>
+  </div>`;
+}
+
+function bindArsenalBanner(el) {
+  const t = st.arsenal;
+  if (!t) return;
+  const back = () => {
+    st.arsenal = null;
+    location.hash = '#/arsenal/' + encodeURIComponent(t.arsenalId);
+  };
+  el.querySelector('[data-arsenal-back]')?.addEventListener('click', back);
+  el.querySelectorAll('[data-arsenal-save]').forEach((btn) => btn.addEventListener('click', async () => {
+    try {
+      const { arsenals } = await api.arsenals();
+      const a = arsenals.find((x) => x.id === t.arsenalId);
+      if (!a) throw new Error("Cet arsenal n'existe plus.");
+      a.slots[t.slot] = { ...(a.slots[t.slot] || {}), itemId: t.itemId, build: cloneBuild(st.builds[btn.dataset.arsenalSave]) };
+      await api.saveArsenal(a);
+      toast('Arsenal enregistré.');
+      back();
+    } catch (e) {
+      toast(e.message, 'bad');
+    }
+  }));
+}
+
 // ---------------------------------------------------------------------------
 let outsideBound = false;
 export function render(el, params = []) {
@@ -140,7 +189,9 @@ export function render(el, params = []) {
         <label class="chk"><input type="checkbox" id="item-owned" ${st.filter.owned ? 'checked' : ''}> Mes équipements uniquement</label>
       </div>
     </div>
+    ${arsenalBanner()}
     <div id="builder-body"></div>`;
+  bindArsenalBanner(el);
   el.querySelector('#item-cat').value = st.filter.cat;
   el.querySelector('#item-cat').addEventListener('change', (e) => (st.filter.cat = e.target.value));
   el.querySelector('#item-owned').addEventListener('change', (e) => (st.filter.owned = e.target.checked));
@@ -391,7 +442,7 @@ function comparison(item) {
       ${rows.map(([l, k, f]) => `<tr><td>${l}</td><td class="num">${f(a[k])}</td><td class="num">${f(b[k])}</td>${deltaCell(a[k], b[k])}</tr>`).join('')}
       <tr><td>Préceptes et mods propres équipés</td><td>${esc(a.precepts.map((x) => x.name).join(', ') || '—')}</td><td>${esc(b.precepts.map((x) => x.name).join(', ') || '—')}</td><td></td></tr>
     </tbody></table>
-    <p class="muted" style="margin-top:10px"><small>Modèle : PV, boucliers et armure de base × (1 + mods) ; mods « Link » : part des statistiques de base de ${esc(ownerFrame()?.name || 'la warframe')} ; réduction de dégâts = armure / (armure + 300), sans réduction sur les boucliers. Les chances de doubler les ramassages sont reprises dans la page Farm (bonus de butin). Estimation théorique.</small></p>`;
+    <p class="muted" style="margin-top:10px"><small>Modèle : PV, boucliers et armure de base × (1 + mods) ; mods « Link » : part des statistiques de base de ${esc(ownerFrame()?.name || 'la warframe')} ; réduction de dégâts = armure / (armure + 300), sans réduction sur les boucliers. Les chances de doubler les ramassages sont reprises dans l'Index des missions (bonus de butin). Estimation théorique.</small></p>`;
   }
   if (st.kind === 'frame') {
     const a = computeFrame(item, A, mods(), st.opts.conds);

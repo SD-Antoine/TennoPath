@@ -4,7 +4,7 @@ import { S, rankFromXP } from '../state.js';
 import { esc, fmt, pct, toast } from '../ui.js';
 import { planetFR } from '../engine/constants.js';
 
-const STAR_PLANETS = ['Mercury', 'Venus', 'Earth', 'Lua', 'Mars', 'Phobos', 'Deimos', 'Ceres', 'Jupiter', 'Europa', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Sedna', 'Eris', 'Void', 'Kuva Fortress', 'Zariman'];
+export const STAR_PLANETS = ['Mercury', 'Venus', 'Earth', 'Lua', 'Mars', 'Phobos', 'Deimos', 'Ceres', 'Jupiter', 'Europa', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Sedna', 'Eris', 'Void', 'Kuva Fortress', 'Zariman'];
 const FRAME_LIKE = new Set(['Warframe', 'Compagnon', 'Sentinelle', 'Archwing', 'Necramech']);
 const WEAPON_GROUPS = [
   ['Primaire', 'Armes principales'], ['Secondaire', 'Armes secondaires'], ['Mêlée', 'Armes de mêlée'],
@@ -65,7 +65,7 @@ function itemsOf(cat, sub = null) {
   return out;
 }
 
-function equipment() {
+export function equipment() {
   const frames = tally(frameFamilies());
   const weapons = WEAPON_GROUPS.map(([cat, label]) => {
     const t = tally(itemsOf(cat));
@@ -79,7 +79,7 @@ function equipment() {
   return { frames, weapons, all, others };
 }
 
-function planets() {
+export function planets() {
   const per = {};
   for (const n of S.bundle.nodes) {
     if (!STAR_PLANETS.includes(n.planet) || n.darkSector) continue;
@@ -117,7 +117,7 @@ function draw(el) {
     <div class="page-head">
       <div><h1>Complétion${p.name ? ' – ' + esc(p.name) : ''}</h1>
       <p>${p.mr != null ? 'Rang de maîtrise ' + esc(p.mr) + ' · ' : ''}Pourcentages de complétion de votre compte.</p></div>
-      <div class="row"><a class="btn" href="#/todo">Ma liste à faire</a></div>
+      <div class="row"><a class="btn" href="#/missions/a-faire">Ma liste à faire</a></div>
     </div>
     ${p.hasProfile || inv ? '' : '<div class="notice" style="margin-bottom:14px">Compte non lié : <a href="#/parametres/liaison">liez votre jeu</a> pour remplir cette page.</div>'}
     <div class="grid c5">

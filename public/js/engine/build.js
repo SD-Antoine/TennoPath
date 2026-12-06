@@ -148,14 +148,14 @@ export function modDrain(mod, rank) {
 export function slotCost(mod, rank, slotPol) {
   const d = modDrain(mod, rank);
   if (!slotPol || !mod.pol) return d;
-  if (slotPol === mod.pol || mod.pol === 'universal') return Math.ceil(d / 2);
+  if (slotPol === mod.pol || mod.pol === 'universal' || slotPol === 'universal') return Math.ceil(d / 2);
   return Math.ceil(d * 1.25);
 }
 
 export function specialBonus(mod, rank, slotPol) {
   const b = modDrain(mod, rank);
   if (!slotPol || !mod.pol) return b;
-  if (slotPol === mod.pol) return b * 2;
+  if (slotPol === mod.pol || slotPol === 'universal') return b * 2;
   return Math.round(b * 0.8);
 }
 
@@ -171,8 +171,15 @@ export function computeCapacity(build, item, modsById) {
   const used = perSlot.reduce((a, b) => a + b, 0) + exCost;
   let forma = 0;
   let umbra = 0;
-  build.slots.forEach((s, i) => {
-    if ((s.pol || null) !== (inn.slots[i] || null)) (s.pol === 'umbra' ? umbra++ : forma++);
+  // Emplacements normaux : les données du jeu ne disent pas où se trouvent les polarités d'origine,
+  // seule une polarité en plus de celles d'origine compte comme une forma.
+  const innate = inn.slots.filter(Boolean);
+  build.slots.forEach((s) => {
+    if (!s.pol) return;
+    const k = innate.indexOf(s.pol);
+    if (k >= 0) innate.splice(k, 1);
+    else if (s.pol === 'umbra') umbra++;
+    else forma++;
   });
   if (build.special && (build.special.pol || null) !== (inn.special || null)) forma++;
   if (build.exilus && (build.exilus.pol || null) !== (inn.exilus || null)) (build.exilus.pol === 'umbra' ? umbra++ : forma++);

@@ -173,7 +173,7 @@ export const MISSION_TYPES_FR = {
 export const missionFR = (t) => {
   if (!t) return '—';
   if (EN()) {
-    const b = t.match(/^Level (d+)s*-s*(d+) (.+?) Bounty$/i);
+    const b = t.match(/^Level (\d+)\s*-\s*(\d+) (.+?) Bounty$/i);
     return b ? `${b[3]} bounty (lv. ${b[1]}–${b[2]})` : t;
   }
   if (MISSION_TYPES_FR[t]) return MISSION_TYPES_FR[t];

@@ -1,6 +1,9 @@
-// Overlays en jeu de TennoPath : trois petites fenêtres toujours au premier plan
-// (liste à faire, mission en cours, reliques). Leur contenu vient du serveur local de
-// l'application ; elles ne lisent rien dans le jeu et n'y injectent rien.
+// Overlays en jeu de TennoPath : petites fenêtres au premier plan (liste à faire, mission en cours,
+// reliques, routine). Leur contenu vient du serveur local de l'application ; elles ne lisent rien
+// dans le jeu et n'y injectent rien. Elles ne s'affichent que lorsque Warframe est au premier plan
+// (sauf réglage contraire, ou pendant leur placement depuis l'application).
+// Disposition par défaut : en pile contre un bord de l'écran du jeu ; un panneau masqué laisse sa
+// place au suivant. Disposition libre : chaque panneau reste où le joueur l'a déplacé.
 // Compilé à la volée par PowerShell (Add-Type) : syntaxe C# 5.
 using System;
 using System.Collections.Generic;
@@ -42,9 +45,13 @@ namespace WfOverlay {
     public string PanelName;
     public List<Row> Rows = new List<Row>();
     public bool Locked = false;
-    public bool WantVisible = true;
+    public bool WantVisible = false;
     public bool PosApplied = false;
+    public int Order = 0; // rang dans la pile
+    public Point DefaultLoc; // position de départ de la disposition libre
     public float Sc = 1f;
+    float fontScale = 1f;
+    int baseWidth = 330;
     App owner;
     Font fH, fT, fS, fM, fG, fK;
     // Couleurs par défaut (thème sombre) ; remplacées par la ligne COL envoyée par l'application.
@@ -70,15 +77,10 @@ namespace WfOverlay {
       BackColor = Color.FromArgb(14, 17, 24);
       DoubleBuffered = true;
       Opacity = 0.88;
-      Width = (int)(330 * Sc);
+      Width = (int)(baseWidth * Sc);
       Height = (int)(60 * Sc);
       Text = "TennoPath - " + name;
-      fH = new Font("Segoe UI Semibold", 10.5f);
-      fT = new Font("Segoe UI", 9.5f);
-      fS = new Font("Segoe UI", 8.5f);
-      fM = new Font("Segoe UI Symbol", 9.5f);
-      fG = new Font("Segoe UI Semibold", 10f);
-      fK = new Font("Segoe UI Semibold", 8f);
+      MakeFonts();
       ContextMenuStrip menu = new ContextMenuStrip();
       if (name == "todo") miNext = menu.Items.Add("", null, delegate { owner.Action("next"); });
       miLock = menu.Items.Add("", null, delegate { owner.Action("lock"); });
@@ -86,6 +88,19 @@ namespace WfOverlay {
       miExit = menu.Items.Add("", null, delegate { owner.Action("exit"); });
       ContextMenuStrip = menu;
       SetLang("fr");
+    }
+
+    // Polices à la taille choisie dans l'application (100 % par défaut).
+    void MakeFonts() {
+      Font[] old = new Font[] { fH, fT, fS, fM, fG, fK };
+      float k = fontScale;
+      fH = new Font("Segoe UI Semibold", 10.5f * k);
+      fT = new Font("Segoe UI", 9.5f * k);
+      fS = new Font("Segoe UI", 8.5f * k);
+      fM = new Font("Segoe UI Symbol", 9.5f * k);
+      fG = new Font("Segoe UI Semibold", 10f * k);
+      fK = new Font("Segoe UI Semibold", 8f * k);
+      foreach (Font f in old) if (f != null) f.Dispose();
     }
 
     // Langue des textes propres à la fenêtre (ligne « L|fr » ou « L|en » envoyée par l'application)
@@ -120,7 +135,8 @@ namespace WfOverlay {
 
     protected override void OnMouseDown(MouseEventArgs e) {
       base.OnMouseDown(e);
-      if (e.Button == MouseButtons.Left && !Locked) {
+      // Déplacement à la souris en disposition libre seulement (la pile se règle dans l'application).
+      if (e.Button == MouseButtons.Left && !Locked && owner.Layout == "free") {
         ReleaseCapture();
         SendMessage(Handle, 0xA1, (IntPtr)2, IntPtr.Zero); // déplacement comme une barre de titre
         owner.ReportPos(this);
@@ -149,19 +165,24 @@ namespace WfOverlay {
           r.L = r.K[r.K.Length - 1] - '0';
           r.K = r.K.Substring(0, r.K.Length - 1);
         }
+        if (r.K == "LAY") { owner.SetLayout(r); continue; }
         if (r.K == "CFG") { ApplyCfg(r); continue; }
         if (r.K == "L") { SetLang(r.Arg(0)); continue; }
         if (r.K == "COL") { ApplyCol(r, raw); continue; }
         rows.Add(r);
       }
-      if (!Locked) {
+      if (!Locked && rows.Count > 0) {
         Row hint = new Row();
         hint.K = "S";
-        hint.P = new string[] { lang == "en" ? "Drag to move · Ctrl+Alt+L: lock (click-through)" : "Glisser pour déplacer · Ctrl+Alt+L : verrouiller (clics traversants)" };
+        bool en = lang == "en";
+        hint.P = new string[] { owner.Layout == "free"
+          ? (en ? "Drag to move · Ctrl+Alt+L: lock (click-through)" : "Glisser pour déplacer · Ctrl+Alt+L : verrouiller (clics traversants)")
+          : (en ? "Stacked: placement in TennoPath › Overlays · Ctrl+Alt+L: lock" : "En pile : emplacement réglable dans TennoPath › Overlays · Ctrl+Alt+L : verrouiller") };
         rows.Add(hint);
       }
       Rows = rows;
       Relayout();
+      owner.Restack();
     }
 
     void ApplyCfg(Row r) {
@@ -174,15 +195,32 @@ namespace WfOverlay {
         double o = Math.Max(0.3, Math.Min(0.98, op / 100.0));
         if (Math.Abs(o - Opacity) > 0.005) { Opacity = o; SetClickThrough(Locked); }
       }
-      int x, y;
-      if (!PosApplied && int.TryParse(r.Arg(3), out x) && int.TryParse(r.Arg(4), out y) && x > -10000 && y > -10000) {
-        Point p = new Point(x, y);
-        foreach (Screen s in Screen.AllScreens) {
-          if (s.WorkingArea.Contains(new Point(p.X + 20, p.Y + 20))) { Location = p; break; }
-        }
-      }
-      PosApplied = true;
       owner.OnlyInGame = r.Arg(5) != "0";
+      owner.Placement = r.Arg(6) == "1";
+      int w;
+      if (int.TryParse(r.Arg(8), out w) && w >= 200 && w <= 800 && w != baseWidth) {
+        baseWidth = w;
+        Width = (int)(w * Sc);
+      }
+      int fs;
+      if (int.TryParse(r.Arg(9), out fs) && fs >= 60 && fs <= 200) {
+        float k = fs / 100f;
+        if (Math.Abs(k - fontScale) > 0.001) { fontScale = k; MakeFonts(); }
+      }
+      int ord;
+      if (int.TryParse(r.Arg(10), out ord)) Order = ord;
+      // Disposition libre : position enregistrée (si elle tombe sur un écran), sinon position de départ.
+      if (!PosApplied && owner.Layout == "free") {
+        Location = DefaultLoc;
+        int x, y;
+        if (int.TryParse(r.Arg(3), out x) && int.TryParse(r.Arg(4), out y) && x > -10000 && y > -10000) {
+          Point p = new Point(x, y);
+          foreach (Screen s in Screen.AllScreens) {
+            if (s.Bounds.Contains(new Point(p.X + 20, p.Y + 20))) { Location = p; break; }
+          }
+        }
+        PosApplied = true;
+      }
     }
 
     static Color Hex(string h, Color def) {
@@ -360,15 +398,25 @@ namespace WfOverlay {
     [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
 
     const uint MOD_ALT = 0x1, MOD_CONTROL = 0x2, MOD_NOREPEAT = 0x4000;
+    // Panneaux, dans l'ordre de la pile par défaut ; raccourcis Ctrl+Alt+T, M, R, O pour les masquer.
+    static readonly string[] Names = new string[] { "todo", "mission", "relic", "routine" };
 
     string url;
-    OvPanel todo, mission, relic;
-    OvPanel[] All { get { return new OvPanel[] { todo, mission, relic }; } }
+    List<OvPanel> all = new List<OvPanel>();
     volatile bool stop = false;
     int fails = 0;
     public volatile bool OnlyInGame = true;
+    public volatile bool Placement = false;
+    // Disposition : "stack" (pile contre un bord de l'écran du jeu) ou "free" (positions libres).
+    public string Layout = "stack";
+    public string Anchor = "right";
+    public int StackTop = 30; // haut de la pile, en % de la hauteur de l'écran
+    public int Gap = 8;
     System.Windows.Forms.Timer ui;
     int ownPid = Process.GetCurrentProcess().Id;
+    uint gamePid = 0, otherPid = 0;
+    IntPtr gameWnd = IntPtr.Zero;
+    float sc = 1f;
 
     public static void Run(string url) {
       try { SetProcessDPIAware(); } catch { }
@@ -379,27 +427,36 @@ namespace WfOverlay {
       Application.Run();
     }
 
+    OvPanel Panel(string name) {
+      foreach (OvPanel p in all) if (p.PanelName == name) return p;
+      return null;
+    }
+
     void Start() {
-      float sc;
       using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) sc = g.DpiX / 96f;
-      todo = new OvPanel(this, "todo", sc);
-      mission = new OvPanel(this, "mission", sc);
-      relic = new OvPanel(this, "relic", sc);
       Rectangle wa = Screen.PrimaryScreen.WorkingArea;
-      todo.Location = new Point(wa.Right - todo.Width - (int)(24 * sc), wa.Top + (int)(140 * sc));
-      mission.Location = new Point(wa.Right - mission.Width - (int)(24 * sc), wa.Top + (int)(460 * sc));
-      // À gauche : loin du centre de l'écran, où s'affichent les récompenses des reliques
-      relic.Location = new Point(wa.Left + (int)(24 * sc), wa.Top + (int)(180 * sc));
-      todo.Show();
-      mission.Show();
-      IntPtr h = relic.Handle; // affiché seulement autour des écrans de récompenses
-      RegisterHotKey(todo.Handle, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.T);
-      RegisterHotKey(todo.Handle, 2, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.M);
-      RegisterHotKey(todo.Handle, 3, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.L);
-      RegisterHotKey(todo.Handle, 4, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.N);
-      RegisterHotKey(todo.Handle, 5, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.R);
+      for (int i = 0; i < Names.Length; i++) {
+        OvPanel p = new OvPanel(this, Names[i], sc);
+        p.Order = i;
+        IntPtr h = p.Handle; // fenêtre créée, affichée seulement quand le jeu est au premier plan
+        all.Add(p);
+      }
+      // Positions de départ de la disposition libre ; reliques à gauche, loin du centre de l'écran
+      // où s'affichent les récompenses.
+      Panel("todo").DefaultLoc = new Point(wa.Right - (int)(354 * sc), wa.Top + (int)(140 * sc));
+      Panel("mission").DefaultLoc = new Point(wa.Right - (int)(354 * sc), wa.Top + (int)(460 * sc));
+      Panel("relic").DefaultLoc = new Point(wa.Left + (int)(24 * sc), wa.Top + (int)(180 * sc));
+      Panel("routine").DefaultLoc = new Point(wa.Left + (int)(24 * sc), wa.Top + (int)(520 * sc));
+      foreach (OvPanel p in all) p.Location = p.DefaultLoc;
+      IntPtr hk = all[0].Handle;
+      RegisterHotKey(hk, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.T);
+      RegisterHotKey(hk, 2, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.M);
+      RegisterHotKey(hk, 3, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.L);
+      RegisterHotKey(hk, 4, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.N);
+      RegisterHotKey(hk, 5, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.R);
+      RegisterHotKey(hk, 6, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, (uint)Keys.O);
       ui = new System.Windows.Forms.Timer();
-      ui.Interval = 1000;
+      ui.Interval = 500;
       ui.Tick += delegate { UpdateVisibility(); };
       ui.Start();
       Thread t = new Thread(PollLoop);
@@ -407,29 +464,89 @@ namespace WfOverlay {
       t.Start();
     }
 
-    bool GameForeground(out bool running) {
-      running = Process.GetProcessesByName("Warframe.x64").Length > 0;
+    // Warframe (ou un des overlays, pendant un déplacement) est-il la fenêtre au premier plan ?
+    bool GameForeground() {
+      IntPtr fw = GetForegroundWindow();
       uint pid;
-      GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+      GetWindowThreadProcessId(fw, out pid);
+      if (pid == 0) return false;
       if (pid == ownPid) return true;
-      try { return Process.GetProcessById((int)pid).ProcessName == "Warframe.x64"; } catch { return false; }
+      if (pid == gamePid) { gameWnd = fw; return true; }
+      if (pid == otherPid) return false;
+      try {
+        if (Process.GetProcessById((int)pid).ProcessName == "Warframe.x64") {
+          gamePid = pid;
+          gameWnd = fw;
+          return true;
+        }
+      } catch { }
+      otherPid = pid;
+      return false;
+    }
+
+    // Écran du jeu (celui de sa fenêtre), sinon l'écran principal.
+    Screen GameScreen() {
+      if (gameWnd != IntPtr.Zero) {
+        try { return Screen.FromHandle(gameWnd); } catch { }
+      }
+      return Screen.PrimaryScreen;
     }
 
     void UpdateVisibility() {
-      bool running;
-      bool fg = GameForeground(out running);
-      foreach (OvPanel p in All) {
-        bool show = p.WantVisible && p.Rows.Count > 0 && (!OnlyInGame || !running || fg);
+      bool allowed = GameForeground() || Placement || !OnlyInGame;
+      List<OvPanel> shown = new List<OvPanel>();
+      foreach (OvPanel p in all) if (allowed && p.WantVisible && p.Rows.Count > 0) shown.Add(p);
+      Place(shown); // positions d'abord : pas de saut visible à l'affichage
+      foreach (OvPanel p in all) {
+        bool show = shown.Contains(p);
         if (show && !p.Visible) p.Show();
         else if (!show && p.Visible) p.Hide();
         if (show) p.KeepOnTop();
       }
     }
 
+    // Après un changement de contenu (hauteur d'un panneau) : on recale la pile.
+    public void Restack() {
+      List<OvPanel> shown = new List<OvPanel>();
+      foreach (OvPanel p in all) if (p.Visible) shown.Add(p);
+      Place(shown);
+    }
+
+    // Pile : panneaux affichés les uns sous les autres dans l'ordre choisi, contre le bord droit (ou
+    // gauche) de l'écran du jeu, à partir de StackTop % de sa hauteur (par défaut entre les barres de
+    // vie et les munitions du HUD). Un panneau masqué laisse sa place au suivant.
+    void Place(List<OvPanel> shown) {
+      if (Layout != "stack") return;
+      shown.Sort(delegate (OvPanel a, OvPanel b) { return a.Order - b.Order; });
+      Rectangle bd = GameScreen().Bounds;
+      int margin = (int)(16 * sc);
+      int y = bd.Top + (int)(bd.Height * StackTop / 100.0);
+      foreach (OvPanel p in shown) {
+        int x = Anchor == "left" ? bd.Left + margin : bd.Right - p.Width - margin;
+        if (p.Left != x || p.Top != y) p.Location = new Point(x, y);
+        y += p.Height + (int)(Gap * sc);
+      }
+    }
+
+    // Ligne « LAY|pile ou libre|bord|haut %|écart » envoyée avec chaque panneau.
+    public void SetLayout(Row r) {
+      string mode = r.Arg(0) == "free" ? "free" : "stack";
+      int top, gap;
+      if (!int.TryParse(r.Arg(2), out top)) top = 30;
+      if (!int.TryParse(r.Arg(3), out gap)) gap = 8;
+      if (mode != Layout) {
+        Layout = mode;
+        foreach (OvPanel p in all) p.PosApplied = false; // disposition libre : positions enregistrées
+      }
+      Anchor = r.Arg(1) == "left" ? "left" : "right";
+      StackTop = Math.Max(0, Math.Min(90, top));
+      Gap = Math.Max(0, Math.Min(40, gap));
+    }
+
     void PollLoop() {
       while (!stop) {
         bool ok = true;
-        foreach (OvPanel p in All) {
+        foreach (OvPanel p in all) {
           try {
             string txt = Get("/api/overlay/panel?name=" + p.PanelName);
             OvPanel pp = p;
@@ -472,16 +589,16 @@ namespace WfOverlay {
       else if (id == 3) Action("lock");
       else if (id == 4) Action("next");
       else if (id == 5) Action("relic");
+      else if (id == 6) Action("routine");
     }
 
     public void Action(string what) {
       if (what == "quit-local") { Quit(); return; }
-      if (what == "todo") todo.WantVisible = !todo.WantVisible;
-      else if (what == "mission") mission.WantVisible = !mission.WantVisible;
-      else if (what == "relic") relic.WantVisible = !relic.WantVisible;
+      OvPanel t = Panel(what);
+      if (t != null) t.WantVisible = !t.WantVisible;
       else if (what == "lock") {
-        bool l = !todo.Locked;
-        foreach (OvPanel p in All) { p.Locked = l; p.SetClickThrough(l); p.Invalidate(); }
+        bool l = !all[0].Locked;
+        foreach (OvPanel p in all) { p.Locked = l; p.SetClickThrough(l); p.Invalidate(); }
       }
       Post("/api/overlay/action?what=" + what);
       if (what == "exit") Quit();
@@ -491,12 +608,8 @@ namespace WfOverlay {
     void Quit() {
       stop = true;
       try {
-        todo.BeginInvoke((MethodInvoker)delegate {
-          UnregisterHotKey(todo.Handle, 1);
-          UnregisterHotKey(todo.Handle, 2);
-          UnregisterHotKey(todo.Handle, 3);
-          UnregisterHotKey(todo.Handle, 4);
-          UnregisterHotKey(todo.Handle, 5);
+        all[0].BeginInvoke((MethodInvoker)delegate {
+          for (int i = 1; i <= 6; i++) UnregisterHotKey(all[0].Handle, i);
           Application.Exit();
         });
       } catch { Environment.Exit(0); }

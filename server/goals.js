@@ -106,7 +106,7 @@ function sourceOf(uid, ctx) {
     else other.push(x);
   }
   const total = missions.length + bounties.length + other.length + relics.length + vaulted.length;
-  if (total) src.href = '#/farm/' + encodeURIComponent(en);
+  if (total) src.href = '#/missions/trouver/' + encodeURIComponent(en);
   // Quête ou jonction qui donne l'objet
   let qid = C.questFor.get(uid) || null;
   let junction = null;

@@ -45,10 +45,16 @@ async function pump() {
   pumping = false;
 }
 
+// Une annonce peut porter sur un lot : perTrade objets par échange, platinum pour tout le lot.
+// Les prix comparés et affichés sont des prix unitaires (au centième).
+export const unitPrice = (o) => Math.round((o.platinum / Math.max(1, o.perTrade || 1)) * 100) / 100;
+const CACHE_V = 2; // version des entrées du cache (2 : prix unitaires)
+const stale = (o, ttl) => !o || o.v !== CACHE_V || Date.now() - o.t >= ttl;
+
 function summarize(slug, data) {
-  const map = (o) => ({ p: o.platinum, q: o.quantity, rank: o.rank ?? null, sub: o.subtype ?? null, st: o.user?.status, user: o.user?.ingameName });
-  const sell = (data?.sell || []).map(map);
-  const buy = (data?.buy || []).map(map);
+  const map = (o) => ({ p: unitPrice(o), lot: o.perTrade > 1 ? o.perTrade : null, q: o.quantity, rank: o.rank ?? null, sub: o.subtype ?? null, st: o.user?.status, user: o.user?.ingameName });
+  const sell = (data?.sell || []).map(map).sort((a, b) => a.p - b.p);
+  const buy = (data?.buy || []).map(map).sort((a, b) => b.p - a.p);
   const byRank = {};
   const bySub = {};
   for (const o of sell) {
@@ -59,6 +65,7 @@ function summarize(slug, data) {
   const prices = sell.map((o) => o.p);
   return {
     slug,
+    v: CACHE_V,
     t: Date.now(),
     minSell: prices.length ? Math.min(...prices) : null,
     maxBuy: buy.length ? Math.max(...buy.map((o) => o.p)) : null,
@@ -127,7 +134,7 @@ async function fetchOrders(key) {
   const res = await fetchWithTimeout(`https://api.warframe.market/v2/orders/item/${slug}/top${query}`, {
     headers: { Accept: 'application/json', Platform: 'pc', Language: 'en', Crossplay: 'true' },
   }, 20000);
-  if (res.status === 404) return { slug, t: Date.now(), missing: true };
+  if (res.status === 404) return { slug, v: CACHE_V, t: Date.now(), missing: true };
   if (!res.ok) throw new Error(`warframe.market HTTP ${res.status}`);
   const json = await res.json();
   return summarize(slug, json.data);
@@ -145,7 +152,7 @@ export async function getPrice(key, { force = false } = {}) {
   if (!k) throw new Error('clé de prix invalide');
   const slug = k.slug;
   let o = cache.get(key);
-  if (!o || force || Date.now() - o.t >= TTL_MS) {
+  if (force || stale(o, TTL_MS)) {
     o = await throttled(() => fetchOrders(key));
     cache.set(key, o);
     persist();
@@ -185,7 +192,7 @@ export async function getStats(slug, { force = false } = {}) {
 export async function quickPrice(slug) {
   if (!parseKey(slug)) return null;
   let o = cache.get(slug);
-  if (!o || Date.now() - o.t >= TTL_MS) {
+  if (stale(o, TTL_MS)) {
     o = await throttled(() => fetchOrders(slug), { urgent: true });
     cache.set(slug, o);
     persist();
@@ -198,7 +205,7 @@ export function cachedPrices(slugs) {
   for (const s of slugs) {
     if (!parseKey(s)) continue;
     const c = merged(s);
-    if (c) out[s] = c;
+    if (c && c.v === CACHE_V) out[s] = c; // anciennes entrées (prix des lots) : relues à la demande
   }
   return out;
 }

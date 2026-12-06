@@ -23,21 +23,46 @@ import { missionFR, planetFR } from '../public/js/engine/constants.js';
 import { overlayColors, isGradient } from '../public/js/theme.js';
 import { getTheme } from './theme.js';
 import { tr, lang, locale } from '../public/js/i18n.js';
+import { routinePanelLines } from './routine.js';
 
-const PANELS = ['todo', 'mission', 'relic'];
-const DEFAULT = { todo: { visible: true, x: null, y: null }, mission: { visible: true, x: null, y: null }, relic: { visible: true, x: null, y: null }, locked: false, opacity: 88, onlyInGame: true, focus: null };
+export const OVERLAY_PANELS = ['todo', 'mission', 'relic', 'routine'];
+const PANELS = OVERLAY_PANELS;
+// Disposition : en pile (layout « stack » : contre le bord « anchor » de l'écran du jeu, à partir de
+// « top » % de sa hauteur, un panneau masqué laissant sa place au suivant) ou libre (« free » :
+// positions x/y de chaque panneau, déplacé à la souris). Largeur (pixels à 100 % d'échelle) et
+// taille du texte (%) communes aux panneaux.
+// show : informations affichées par chaque panneau (page Overlays).
+export const OVERLAY_SHOW = {
+  todo: { others: true, list: true, sync: true },
+  mission: { details: true, timer: true, rewards: true, goals: true, gains: true, note: true },
+  relic: { squad: true, best: true, history: true },
+  routine: { day: true, week: true, done: true },
+};
+const DEFAULT = {
+  todo: { visible: true, x: null, y: null, order: 0 },
+  mission: { visible: true, x: null, y: null, order: 1 },
+  relic: { visible: true, x: null, y: null, order: 2 },
+  routine: { visible: true, x: null, y: null, order: 3 },
+  locked: false, opacity: 88, onlyInGame: true, focus: null,
+  layout: 'stack', anchor: 'right', top: 30, gap: 8, width: 330, font: 100,
+};
 
-export const overlayState = { proc: null, startedAt: null, lastPoll: null, error: null, exiting: false };
+// placementUntil : panneaux affichés sans le jeu, le temps de les placer (page Overlays).
+export const overlayState = { proc: null, startedAt: null, lastPoll: null, error: null, exiting: false, placementUntil: 0 };
 
 export function overlayCfg() {
   const c = getConfig().overlay || {};
-  return {
-    ...DEFAULT,
-    ...c,
-    todo: { ...DEFAULT.todo, ...(c.todo || {}) },
-    mission: { ...DEFAULT.mission, ...(c.mission || {}) },
-    relic: { ...DEFAULT.relic, ...(c.relic || {}) },
-  };
+  const out = { ...DEFAULT, ...c };
+  for (const p of PANELS) out[p] = { ...DEFAULT[p], ...(c[p] || {}), show: { ...OVERLAY_SHOW[p], ...(c[p]?.show || {}) } };
+  return out;
+}
+
+export const placing = () => overlayState.placementUntil > Date.now();
+
+// Placement : 3 minutes au plus, ou jusqu'à ce que le joueur le termine.
+export function setPlacement(on) {
+  overlayState.placementUntil = on ? Date.now() + 3 * 60 * 1000 : 0;
+  return overlayStatus();
 }
 
 export function setOverlayCfg(patch) {
@@ -45,6 +70,12 @@ export function setOverlayCfg(patch) {
   const next = { ...cur };
   for (const k of ['locked', 'onlyInGame']) if (typeof patch[k] === 'boolean') next[k] = patch[k];
   if (Number.isFinite(+patch.opacity) && patch.opacity !== null && patch.opacity !== '') next.opacity = Math.max(30, Math.min(100, Math.round(+patch.opacity)));
+  if (patch.layout === 'stack' || patch.layout === 'free') next.layout = patch.layout;
+  if (patch.anchor === 'right' || patch.anchor === 'left') next.anchor = patch.anchor;
+  for (const [k, lo, hi] of [['top', 0, 90], ['gap', 0, 40], ['width', 240, 600], ['font', 70, 160]]) {
+    const v = patch[k];
+    if (v !== null && v !== '' && v !== undefined && Number.isFinite(+v)) next[k] = Math.max(lo, Math.min(hi, Math.round(+v)));
+  }
   // Objectif détaillé suivi sur l'overlay (les autres n'y ont qu'une ligne)
   if ('focus' in patch) next.focus = typeof patch.focus === 'string' && patch.focus ? patch.focus.slice(0, 60) : null;
   for (const p of PANELS) {
@@ -52,6 +83,11 @@ export function setOverlayCfg(patch) {
     if (!v || typeof v !== 'object') continue;
     next[p] = { ...cur[p] };
     if (typeof v.visible === 'boolean') next[p].visible = v.visible;
+    if (Number.isFinite(v.order)) next[p].order = Math.max(0, Math.min(9, Math.round(v.order)));
+    if (v.show && typeof v.show === 'object') {
+      next[p].show = { ...cur[p].show };
+      for (const k of Object.keys(OVERLAY_SHOW[p])) if (typeof v.show[k] === 'boolean') next[p].show[k] = v.show[k];
+    }
     if (Number.isFinite(v.x) && Number.isFinite(v.y)) {
       next[p].x = Math.round(v.x);
       next[p].y = Math.round(v.y);
@@ -69,6 +105,7 @@ export function overlayStatus() {
     connected: !!overlayState.proc && !!overlayState.lastPoll && Date.now() - overlayState.lastPoll < 6000,
     error: overlayState.error,
     cfg: overlayCfg(),
+    placing: placing(),
     display: displayMode(),
   };
 }
@@ -147,7 +184,7 @@ const MT = {
   MT_ASSAULT: 'Assault', MT_ARTIFACT: 'Disruption', MT_VOID_CASCADE: 'Void Cascade', MT_VOID_FLOOD: 'Void Flood',
   MT_VOID_ARMAGEDDON: 'Void Armageddon', MT_ALCHEMY: 'Alchemy', MT_ARMAGEDDON: 'Mirror Defense',
 };
-const FACTION_FR = {
+export const FACTION_FR = {
   FC_GRINEER: 'Grineer', FC_CORPUS: 'Corpus', FC_INFESTATION: 'Infestés', FC_OROKIN: 'Corrompus', FC_SENTIENT: 'Sentients',
   FC_NARMER: 'Narmer', FC_MITW: 'Le Murmure', FC_SCALDRA: 'Scaldra', FC_TECHROT: 'Techrot',
 };
@@ -180,12 +217,21 @@ function todoLine(t) {
   return `C|${t.done ? 1 : 0}|${clean(t.name)}|${right}`;
 }
 
-function cfgLine(panel) {
+// CFG|visible|verrouillé|opacité|x|y|seulementEnJeu|placement|quitter|largeur|taille du texte|rang dans la pile
+// active : condition propre au panneau (reliques : autour d'un écran de récompenses ; routine : tant
+// qu'elle n'est pas terminée). Pendant le placement, tous les panneaux activés s'affichent.
+function cfgLine(panel, active = true) {
   const c = overlayCfg();
   const p = c[panel];
-  // Panneau des reliques : affiché seulement autour des écrans de récompenses (15 min).
-  const visible = p.visible && (panel !== 'relic' || relicActive());
-  return `CFG|${visible ? 1 : 0}|${c.locked ? 1 : 0}|${c.opacity}|${p.x ?? -99999}|${p.y ?? -99999}|${c.onlyInGame ? 1 : 0}||${overlayState.exiting ? 1 : 0}`;
+  const pl = placing();
+  const visible = p.visible && (pl || active);
+  return `CFG|${visible ? 1 : 0}|${c.locked ? 1 : 0}|${c.opacity}|${p.x ?? -99999}|${p.y ?? -99999}|${c.onlyInGame ? 1 : 0}|${pl ? 1 : 0}|${overlayState.exiting ? 1 : 0}|${c.width}|${c.font}|${p.order}`;
+}
+
+// LAY|pile ou libre|bord|haut (%)|écart : disposition commune, envoyée avec chaque panneau.
+function layLine() {
+  const c = overlayCfg();
+  return `LAY|${c.layout}|${c.anchor}|${c.top}|${c.gap}`;
 }
 
 // Couleurs des panneaux : celles de l'appli, ou celles choisies pour les overlays (Paramètres).
@@ -254,6 +300,7 @@ const MAX_GOAL_LINES = 34;
 
 export function todoPanel() {
   const c = overlayCfg();
+  const show = c.todo.show;
   const list = todosNow();
   const out = [cfgLine('todo'), colLine()];
   const doneCount = list.filter((t) => t.done).length;
@@ -269,7 +316,7 @@ export function todoPanel() {
     const lines = goalLines(f);
     out.push(...lines.slice(0, MAX_GOAL_LINES));
     if (lines.length > MAX_GOAL_LINES) out.push(`S|… ${lines.length - MAX_GOAL_LINES} lignes de plus : choisissez moins de parties dans l'application.`);
-    const others = goals.filter((g) => g !== f);
+    const others = show.others ? goals.filter((g) => g !== f) : [];
     if (others.length) {
       out.push('K|Autres objectifs');
       for (const g of others.slice(0, 6)) out.push(`C|${g.done ? 1 : 0}|${clean(g.name)}|${g.unavailable ? '' : Math.round(g.pct * 100) + ' %'}`);
@@ -277,14 +324,14 @@ export function todoPanel() {
       out.push('S|Ctrl+Alt+N : objectif suivant');
     }
   }
-  const open = simple.filter((t) => !t.done);
+  const open = show.list ? simple.filter((t) => !t.done) : [];
   if (open.length) {
     if (goals.length) out.push('K|Liste');
     for (const t of open.slice(0, 8)) out.push(todoLine(t));
     if (open.length > 8) out.push(`S|… et ${open.length - 8} autres`);
   }
   const inv = getStoredInventory();
-  out.push(`S|Inventaire : ${inv ? 'mis à jour il y a ' + ago(inv.importedAt) : 'non synchronisé'}`);
+  if (show.sync) out.push(`S|Inventaire : ${inv ? 'mis à jour il y a ' + ago(inv.importedAt) : 'non synchronisé'}`);
   return out.join('\n');
 }
 
@@ -316,6 +363,7 @@ function todosHere(node) {
 }
 
 export function missionPanel() {
+  const show = overlayCfg().mission.show;
   const out = [cfgLine('mission'), colLine()];
   const m = gameState.mission;
   const last = gameState.lastMission;
@@ -325,34 +373,34 @@ export function missionPanel() {
     const title = m.title || (node ? `${node.name} (${planetFR(node.planet)})` : m.node || 'Mission');
     out.push(`H|${clean(title)}`);
     const bits = [missionTypeFR(m.type) || (node ? missionFR(node.type) : null), FACTION_FR[m.faction] || null, m.minLvl != null ? `niveau ${m.minLvl}–${m.maxLvl}` : null].filter(Boolean);
-    if (bits.length) out.push(`S|${clean(bits.join(' · '))}`);
+    if (bits.length && show.details) out.push(`S|${clean(bits.join(' · '))}`);
     const endedAt = m.endT != null ? realTime(m.endT) : null;
     const elapsed = ((endedAt ?? now) - realTime(m.startT)) / 1000;
-    out.push(`T|Durée : ${clock(elapsed)}${m.endT != null ? ' (fin de mission)' : ''}`);
+    if (show.timer) out.push(`T|Durée : ${clock(elapsed)}${m.endT != null ? ' (fin de mission)' : ''}`);
     const rotations = node?.rewards && Object.keys(node.rewards).some((k) => /^[ABC]$/.test(k));
-    if (ENDLESS_TIMED.has(m.type) && m.endT == null) {
+    if (show.timer && ENDLESS_TIMED.has(m.type) && m.endT == null) {
       const start = realTime(m.modeStartT ?? m.startT);
       const since = (now - start) / 1000;
       const nextAt = 300 * (m.rewards + 1);
       const inCycle = Math.max(0, Math.min(300, 300 - (nextAt - since)));
       out.push(`P|Prochaine récompense : rotation ${ROT[m.rewards % 4]}|${Math.round(inCycle)}|300|dans ≈ ${clock(Math.max(0, nextAt - since))}`);
     }
-    if (rotations || m.rewards) {
+    if (show.rewards && (rotations || m.rewards)) {
       const got = Array.from({ length: m.rewards }, (_, i) => ROT[i % 4]).join(', ');
       out.push(`T|Récompenses de rotation reçues : ${m.rewards}${got ? ' (' + got + ')' : ''}`);
     }
-    if (node?.rewards) {
+    if (show.rewards && node?.rewards) {
       const key = rotations ? ROT[m.rewards % 4] : Object.keys(node.rewards)[0];
       const list = (node.rewards[key] || []).slice().sort((a, b) => b.chance - a.chance).slice(0, 4);
       if (list.length) out.push(`S|${rotations ? 'Rotation ' + key : 'Récompenses'} : ${clean(list.map((r) => `${r.l} ${Math.round(r.chance * 10) / 10} %`).join(', '))}`);
     }
-    const here = todosHere(node);
+    const here = show.goals ? todosHere(node) : [];
     if (here.length) {
       out.push('D');
       out.push('T|À faire, disponible ici :');
       out.push(...here.slice(0, 5));
     }
-    out.push('S|Objets ramassés : non communiqués par le jeu ; le détail exact s\'affiche à la fin de la mission.');
+    if (show.note) out.push('S|Objets ramassés : non communiqués par le jeu ; le détail exact s\'affiche à la fin de la mission.');
     return out.join('\n');
   }
   if (last) {
@@ -362,7 +410,9 @@ export function missionPanel() {
     const dur = last.endT != null ? clock(last.endT - last.startT) : null;
     out.push(`T|${last.success === false ? 'Échouée' : 'Réussie'}${dur ? ' · ' + dur : ''}${last.credits ? ' · ' + num(last.credits) + ' crédits' : ''}${last.rewards ? ' · ' + last.rewards + ' rotation(s)' : ''}`);
     const auto = autoCfg();
-    if (last.gains?.length) {
+    if (!show.gains) {
+      // gains masqués (page Overlays)
+    } else if (last.gains?.length) {
       const g = last.gains.filter((x) => x.delta > 0 && !x.uid.startsWith('@')).slice(0, 8);
       for (const x of g) out.push(`T|+${num(x.delta)} ${clean(x.name)}`);
       if (!g.length) out.push('S|Aucun nouvel objet.');
@@ -383,7 +433,16 @@ export function missionPanel() {
 }
 
 export function relicPanel() {
-  return [cfgLine('relic'), colLine(), ...relicPanelLines()].join('\n');
+  // Panneau des reliques : affiché seulement autour des écrans de récompenses (15 min).
+  return [cfgLine('relic', relicActive()), colLine(), ...relicPanelLines(overlayCfg().relic.show)].join('\n');
+}
+
+// Panneau « Routine » : activités de la journée et de la semaine qui restent à faire ; masqué
+// une fois tout terminé.
+export function routinePanel() {
+  const nodeName = (id) => dataState.bundle?.nodes.find((n) => n.id === id)?.name || id;
+  const { lines, active } = routinePanelLines(nodeName, Date.now(), overlayCfg().routine.show);
+  return [cfgLine('routine', active), colLine(), ...lines].join('\n');
 }
 
 // Champs de texte de chaque type de ligne, traduits dans la langue de l'interface.
@@ -391,9 +450,9 @@ const TEXT_FIELDS = { H: [0], T: [0], S: [0], K: [0], G: [0, 1], P: [0, 3], C: [
 
 export function panelText(name) {
   overlayState.lastPoll = Date.now();
-  const text = name === 'mission' ? missionPanel() : name === 'relic' ? relicPanel() : todoPanel();
-  // « L|en » : langue des textes propres aux fenêtres (menu, aide au déplacement).
-  const lines = [`L|${lang()}`];
+  const text = name === 'mission' ? missionPanel() : name === 'relic' ? relicPanel() : name === 'routine' ? routinePanel() : todoPanel();
+  // « L|en » : langue des textes propres aux fenêtres (menu, aide au déplacement), puis disposition.
+  const lines = [`L|${lang()}`, layLine()];
   for (const line of text.split('\n')) {
     const parts = line.split('|');
     const fields = lang() === 'en' ? TEXT_FIELDS[parts[0].replace(/\d$/, '')] : null;

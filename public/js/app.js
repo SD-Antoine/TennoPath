@@ -4,14 +4,15 @@ import { esc, toast, ago, norm } from './ui.js';
 import { applyTheme } from './theme.js';
 import { installModCardHover } from './modcard.js';
 import * as profil from './views/profil.js';
-import * as todo from './views/todo.js';
 import * as dashboard from './views/dashboard.js';
 import * as inventory from './views/inventory.js';
 import * as market from './views/market.js';
 import * as builder from './views/builder.js';
-import * as missions from './views/missions.js';
+import * as missions from './views/missionsHub.js';
 import * as relics from './views/relics.js';
-import * as farm from './views/farm.js';
+import * as shops from './views/shops.js';
+import * as overlays from './views/overlays.js';
+import * as arsenal from './views/arsenal.js';
 import * as settings from './views/settings.js';
 import * as legal from './views/legal.js';
 import { donateButton } from './about.js';
@@ -19,13 +20,18 @@ import { setLang, tr } from './i18n.js';
 import { startDomTranslation } from './i18n-dom.js';
 import { renderUpdateLink, openUpdateFromMenu, announceUpdated } from './views/update.js';
 
-const ROUTES = { '': dashboard, completion: profil, todo, inventaire: inventory, marche: market, builds: builder, missions, reliques: relics, farm, parametres: settings, legal };
-// Anciennes adresses : « profil » est devenu « completion », « liaison » une section des paramètres.
-const ALIASES = { profil: ['completion'], liaison: ['parametres', 'liaison'] };
+const ROUTES = { '': dashboard, completion: profil, inventaire: inventory, marche: market, builds: builder, arsenal, missions, reliques: relics, boutiques: shops, overlays, parametres: settings, legal };
+// Anciennes adresses : « profil » est devenu « completion », « liaison » une section des paramètres,
+// « todo » un onglet de la page Missions ; la page Farm a laissé place à la recherche de l'Index.
+const ALIASES = {
+  profil: ['completion'], liaison: ['parametres', 'liaison'],
+  todo: ['missions', 'a-faire'], farm: ['missions', 'trouver'],
+};
 // Entrée du menu mise en surbrillance pour les pages sans entrée propre.
 const NAV_OF = { legal: 'parametres' };
-// Pages réaffichées automatiquement quand l'inventaire change (les autres gardent leur état).
-const LIVE_PAGES = new Set(['', 'completion', 'todo', 'inventaire']);
+// Pages (ou onglets « page/onglet ») réaffichées automatiquement quand l'inventaire change ; les
+// autres gardent leur état.
+const LIVE_PAGES = new Set(['', 'completion', 'inventaire', 'missions/routine', 'missions/a-faire']);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const view = () => document.getElementById('view');
 
@@ -183,6 +189,14 @@ async function boot() {
   await reloadUserData();
   if (!booted) {
     window.addEventListener('hashchange', route);
+    // Menu réduit aux icônes (fenêtre de 761 à 1000 px, voir style.css) : nom de la page en info-bulle.
+    const rail = matchMedia('(min-width: 761px) and (max-width: 1000px)');
+    const railTitles = () => document.querySelectorAll('#nav a[data-route]').forEach((a) => {
+      if (rail.matches) a.title = a.querySelector('span')?.textContent || '';
+      else a.removeAttribute('title');
+    });
+    rail.addEventListener('change', railTitles);
+    railTitles();
     // Bouton « Me soutenir » sans lien défini (voir about.js).
     document.addEventListener('click', (e) => {
       if (e.target.closest('[data-donate-missing]')) toast('Le lien de soutien sera bientôt disponible. Merci !');
@@ -224,9 +238,10 @@ async function watchLive() {
         lastInv = at;
         if (S.inventoryRaw?.importedAt !== at) {
           await reloadUserData();
-          let page = location.hash.replace(/^#\/?/, '').split('/')[0];
-          if (ALIASES[page]) page = ALIASES[page][0];
-          if (LIVE_PAGES.has(page) && !document.querySelector('#modal-root .modal')) route();
+          let [page, sub = ''] = location.hash.replace(/^#\/?/, '').split('/');
+          if (ALIASES[page]) [page, sub = ''] = ALIASES[page];
+          const isLive = LIVE_PAGES.has(page) || LIVE_PAGES.has(page + '/' + sub);
+          if (isLive && !document.querySelector('#modal-root .modal')) route();
           if (!first) toast('Inventaire mis à jour' + (live.data.sync?.lastReason && live.data.sync.lastReason !== 'manuelle' ? ' (' + live.data.sync.lastReason + ')' : '') + '.');
         }
       }

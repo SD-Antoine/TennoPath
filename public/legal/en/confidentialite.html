@@ -17,7 +17,8 @@
 <ul>
   <li>your Warframe account ID (24 characters) and the matching public profile (name, mastery rank, stats, progress);</li>
   <li>your inventory, if you sync it from the game (method 2);</li>
-  <li>your builds, your “To do” list, your settings, your theme and the images you choose (emblem, background);</li>
+  <li>your builds, your simulated arsenals, your “To do” list, your routine, your settings (including the dashboard layout), your theme and the images you choose (emblem, background);</li>
+  <li>for routine tracking: the list of star chart missions completed while the app is running (node, mission type, date), kept for 15 days;</li>
   <li>a cache of the game's public data, warframe.market prices and icons;</li>
   <li>if you connect your warframe.market account (Market page): the session key provided by warframe.market, encrypted by Windows for your Windows session only (file <code>user/wfm-session.json</code>), and a random device ID. Your warframe.market email address and password are never saved;</li>
   <li>if relic tracking is on: the relic history (items offered to the squad, items obtained, relics opened, mission and date);</li>
@@ -32,6 +33,7 @@
   <thead><tr><th>Service</th><th>What is sent</th><th>Why</th></tr></thead>
   <tbody>
     <tr><td>Digital Extremes (api.warframe.com)</td><td>Your account ID</td><td>Load your public profile (method 1)</td></tr>
+    <tr><td>Digital Extremes (api.warframe.com)</td><td>No personal data</td><td>Read the game's public world state (vendors, sortie, Archon Hunt, Nightwave, events) for the dashboard, the routine and the Shops page</td></tr>
     <tr><td>Digital Extremes (api.warframe.com, mobile.warframe.com)</td><td>Your account ID and the game's session token</td><td>Download your inventory (method 2, with your permission)</td></tr>
     <tr><td>warframe.market (api.warframe.market)</td><td>The names of the items whose price or listings you look up</td><td>Show prices, listings and recent sales</td></tr>
     <tr><td>warframe.market (api.warframe.market, warframe.market)</td><td>If you connect your account: your email address and password (once, when signing in), then the session key, your listings and your status</td><td>Manage your listings (create, edit, delete) and your displayed status (in game, online, invisible), with your account</td></tr>

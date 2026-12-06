@@ -52,6 +52,14 @@ const REFINE = { intact: 'Intacte', exceptional: 'Exceptionnelle', flawless: 'Im
 const nameOf = (it) => (it ? (lang() === 'en' ? it.en : it.fr || it.en) : '');
 const img = (it, cls = '') => (it?.thumb ? `<img class="thumb ${cls}" loading="lazy" src="${ASSETS + esc(it.thumb)}" alt="" onerror="this.style.visibility='hidden'">` : `<span class="thumb ${cls}"></span>`);
 const pl = (n) => (n == null ? '—' : `${fmt(n)} pl`);
+// Une annonce peut porter sur un lot : « per » objets par échange, « p » platine pour le lot. Les
+// prix comparés et affichés sont des prix unitaires.
+const unit = (o) => o.u ?? o.p / Math.max(1, o.per || 1);
+const fmtU = (n) => fmt(n, Number.isInteger(n) ? 0 : 2);
+const plU = (n) => (n == null ? '—' : `${fmtU(n)} pl`);
+const lotLine = (o) => (o.per > 1 ? `<br><small class="muted">${fmt(o.p)} pl le lot de ${fmt(o.per)}</small>` : '');
+const round1 = (x) => (x == null || !Number.isFinite(+x) ? '' : Math.max(1, Math.round(+x)));
+const round2 = (x) => Math.round(x * 100) / 100;
 const subLabel = (s) => tr(REFINE[s] || (s ? s.charAt(0).toUpperCase() + s.slice(1) : ''));
 
 async function loadCatalog() {
@@ -343,14 +351,14 @@ function filteredOrders(type) {
     .filter((o) => f.status === 'all' || (f.status === 'online' ? o.user.status === 'online' || o.user.status === 'ingame' : o.user.status === 'ingame'))
     .filter((o) => f.rank === 'all' || o.rank === +f.rank)
     .filter((o) => f.sub === 'all' || o.sub === f.sub);
-  return list.sort((a, b) => (type === 'sell' ? a.p - b.p : b.p - a.p) || (b.user.rep - a.user.rep));
+  return list.sort((a, b) => (type === 'sell' ? unit(a) - unit(b) : unit(b) - unit(a)) || (b.user.rep - a.user.rep));
 }
 
 function bestPrices() {
   const ingame = (type) => (M.orders?.orders || []).filter((o) => o.type === type && o.user?.status === 'ingame' && o.visible !== false)
     .filter((o) => M.filt.rank === 'all' || o.rank === +M.filt.rank)
     .filter((o) => M.filt.sub === 'all' || o.sub === M.filt.sub)
-    .map((o) => o.p);
+    .map(unit);
   const s = ingame('sell');
   const b = ingame('buy');
   return { sell: s.length ? Math.min(...s) : null, buy: b.length ? Math.max(...b) : null };
@@ -396,8 +404,8 @@ function drawItem() {
       <small class="muted">${M.orders ? 'Annonces lues ' + esc(ago(M.orders.t)) : ''}</small>
     </div>
     <div class="grid c4 mk-kpis">
-      <div class="card kpi"><span class="v">${M.orders ? pl(best.sell) : pending}</span><span class="l">Vente la moins chère (joueurs en jeu)</span></div>
-      <div class="card kpi"><span class="v">${M.orders ? pl(best.buy) : pending}</span><span class="l">Meilleure offre d'achat (joueurs en jeu)</span></div>
+      <div class="card kpi"><span class="v">${M.orders ? plU(best.sell) : pending}</span><span class="l">Vente la moins chère (joueurs en jeu)</span></div>
+      <div class="card kpi"><span class="v">${M.orders ? plU(best.buy) : pending}</span><span class="l">Meilleure offre d'achat (joueurs en jeu)</span></div>
       <div class="card kpi"><span class="v">${M.stats ? (avg != null ? `${fmt(avg, avg < 10 ? 1 : 0)} pl` : '—') : pending}</span><span class="l">Prix moyen des ventes, 30 jours${vk && vk !== 'any' ? ' · ' + esc(/^\d+$/.test(vk) ? `rang ${vk}` : subLabel(vk)) : ''}</span></div>
       <div class="card kpi"><span class="v">${M.stats ? fmt(vol ?? 0) : pending}</span><span class="l">Ventes conclues, 30 jours</span></div>
     </div>
@@ -442,7 +450,7 @@ function orderRow(o, mineSlug) {
   const variant = [o.rank != null && M.item.maxRank != null ? `rang ${o.rank}` : '', o.sub && M.item.subtypes?.length > 1 ? subLabel(o.sub) : ''].filter(Boolean).join(' · ');
   return `<tr class="${isMe ? 'mk-me' : ''}">
     <td><span class="mk-st ${esc(u.status)}" title="${esc(tr(STATUS[u.status] || u.status))}"></span><a href="${SITE}/profile/${encodeURIComponent(u.slug)}" target="_blank" rel="noopener" translate="no">${esc(u.name)}</a>${isMe ? ` <span class="chip accent">${esc(tr('Vous'))}</span>` : ''} <small class="muted" title="${esc(tr('Réputation'))}">★ ${fmt(u.rep)}</small>${variant ? `<br><small class="muted">${esc(variant)}</small>` : ''}</td>
-    <td class="num"><strong>${fmt(o.p)}</strong> pl</td>
+    <td class="num"><strong>${fmtU(unit(o))}</strong> pl${lotLine(o)}</td>
     <td class="num">×${fmt(o.q)}</td>
     <td class="num">${isMe ? '' : `<button class="small" data-wh="${esc(o.id)}" title="${esc(tr('Copie le message à coller dans le chat du jeu'))}">${esc(tr(o.type === 'sell' ? 'Acheter' : 'Vendre'))}</button>`}</td>
   </tr>`;
@@ -461,7 +469,7 @@ function drawOrderLists() {
     root.querySelector(nId).textContent = fmt(list.length);
     const shown = list.slice(0, M.more[type]);
     box.innerHTML = list.length
-      ? `<div class="table-wrap" style="max-height:none"><table class="inv-table mk-orders"><thead><tr><th>Joueur</th><th class="num">Prix</th><th class="num">Qté</th><th></th></tr></thead><tbody>${shown.map((o) => orderRow(o, mineSlug)).join('')}</tbody></table></div>${list.length > shown.length ? `<button class="small" data-more="${type}" style="margin-top:8px">Afficher ${Math.min(25, list.length - shown.length)} de plus</button>` : ''}`
+      ? `<div class="table-wrap" style="max-height:none"><table class="inv-table mk-orders"><thead><tr><th>Joueur</th><th class="num" title="Prix unitaire (prix du lot ÷ quantité par échange)">Prix</th><th class="num">Qté</th><th></th></tr></thead><tbody>${shown.map((o) => orderRow(o, mineSlug)).join('')}</tbody></table></div>${list.length > shown.length ? `<button class="small" data-more="${type}" style="margin-top:8px">Afficher ${Math.min(25, list.length - shown.length)} de plus</button>` : ''}`
       : `<p class="muted">${M.filt.status === 'all' ? 'Aucune annonce.' : 'Aucune annonce de joueur connecté : essayez « Tous ».'}</p>`;
     box.onclick = async (e) => {
       const more = e.target.closest('[data-more]');
@@ -512,7 +520,8 @@ export function whisper(o, it) {
   let name = it.en;
   if (o.rank != null && it.maxRank != null) name += ` (rank ${o.rank})`;
   else if (o.sub && it.subtypes?.length > 1) name += ` (${o.sub})`;
-  return `/w ${o.user.name} Hi! I want to ${o.type === 'sell' ? 'buy' : 'sell'}: "${name}" for ${o.p} platinum. (warframe.market)`;
+  const lot = o.per > 1 ? ` x${o.per}` : '';
+  return `/w ${o.user.name} Hi! I want to ${o.type === 'sell' ? 'buy' : 'sell'}: "${name}"${lot} for ${o.p} platinum. (warframe.market)`;
 }
 
 // --- Graphique : prix moyen des ventes par jour sur 90 jours --------------------------------
@@ -628,34 +637,39 @@ function orderModal({ type, order = null, item = M.item }) {
   const ownRank = owned?.rows.find((r) => r.rank != null)?.rank;
   const ownRefine = owned?.rows.find((r) => r.refine)?.refine;
   const init = order
-    ? { type: order.type, p: order.p, q: order.q, rank: order.rank, sub: order.sub, visible: order.visible }
+    ? { type: order.type, p: order.p, q: order.q, per: order.per || 1, rank: order.rank, sub: order.sub, visible: order.visible }
     : {
       type,
-      p: type === 'sell' ? best.sell ?? (avg != null ? Math.round(avg) : '') : best.buy ?? (avg != null ? Math.round(avg * 0.9) : ''),
+      p: round1(type === 'sell' ? best.sell ?? avg : best.buy ?? (avg != null ? avg * 0.9 : null)),
+      per: 1,
       q: type === 'sell' && owned ? owned.qty : 1,
       rank: M.filt.rank !== 'all' ? +M.filt.rank : ranks.length ? (ownRank != null ? Math.min(ownRank, it.maxRank) : 0) : null,
       sub: M.filt.sub !== 'all' ? M.filt.sub : subs.length ? (ownRefine && subs.includes(ownRefine) ? ownRefine : subs[0]) : null,
       visible: true,
     };
   const titleTxt = isEdit ? 'Modifier l\'annonce' : init.type === 'sell' ? 'Mettre en vente' : 'Créer un ordre d\'achat';
+  // Objets vendables par lots : prix d'un échange et quantité par échange (prix unitaire affiché).
+  const bulk = !!it.bulk || init.per > 1;
   openModal(`
     <div class="modal-head"><h2>${esc(tr(titleTxt))}</h2><button class="ghost" data-close>✕</button></div>
     <div class="name-cell" style="margin-bottom:12px">${img(it)}<strong translate="no">${esc(nameOf(it))}</strong></div>
     <form id="mk-order" class="stack">
       ${isEdit ? '' : `<div class="seg" id="mk-type"><button type="button" class="seg-opt ${init.type === 'sell' ? 'on' : ''}" data-type="sell">Vente</button><button type="button" class="seg-opt ${init.type === 'buy' ? 'on' : ''}" data-type="buy">Achat</button></div>`}
       <div class="row">
-        <label class="stack" style="gap:4px">Prix unitaire (platine)<input type="number" name="p" min="1" max="999999" required value="${esc(init.p)}" style="width:130px"></label>
-        <label class="stack" style="gap:4px">Quantité<input type="number" name="q" min="1" max="9999" required value="${esc(init.q)}" style="width:100px"></label>
+        <label class="stack" style="gap:4px">${bulk ? 'Prix par échange (platine)' : 'Prix unitaire (platine)'}<input type="number" name="p" min="1" max="999999" required value="${esc(init.p)}" style="width:130px"></label>
+        ${bulk ? `<label class="stack" style="gap:4px" title="${esc(tr('Nombre d\'objets échangés à chaque fois pour ce prix'))}">Quantité par échange<input type="number" name="per" min="1" max="9999" required value="${esc(init.per)}" style="width:110px"></label>` : ''}
+        <label class="stack" style="gap:4px">${bulk ? 'Quantité totale' : 'Quantité'}<input type="number" name="q" min="1" max="9999" required value="${esc(init.q)}" style="width:100px"></label>
         ${ranks.length ? `<label class="stack" style="gap:4px">Rang<select name="rank">${ranks.map((r) => `<option value="${r}" ${init.rank === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}
         ${subs.length ? `<label class="stack" style="gap:4px">Variante<select name="sub">${subs.map((s) => `<option value="${esc(s)}" ${init.sub === s ? 'selected' : ''}>${esc(subLabel(s))}</option>`).join('')}</select></label>` : ''}
       </div>
       ${sameItem && (best.sell != null || best.buy != null || avg != null) ? `<div class="row mk-hints">
         <small class="muted">Repères :</small>
-        ${best.sell != null ? `<button type="button" class="small" data-p="${best.sell}">Vente la moins chère : ${pl(best.sell)}</button>` : ''}
-        ${best.sell != null && best.sell > 1 ? `<button type="button" class="small" data-p="${best.sell - 1}">Un de moins : ${pl(best.sell - 1)}</button>` : ''}
-        ${best.buy != null ? `<button type="button" class="small" data-p="${best.buy}">Meilleur achat : ${pl(best.buy)}</button>` : ''}
-        ${avg != null ? `<button type="button" class="small" data-p="${Math.round(avg)}">Moyenne 30 j : ${pl(Math.round(avg))}</button>` : ''}
+        ${best.sell != null ? `<button type="button" class="small" data-p="${best.sell}">Vente la moins chère : ${plU(best.sell)}</button>` : ''}
+        ${best.sell != null && best.sell >= 2 ? `<button type="button" class="small" data-p="${best.sell - 1}">Un de moins : ${plU(best.sell - 1)}</button>` : ''}
+        ${best.buy != null ? `<button type="button" class="small" data-p="${best.buy}">Meilleur achat : ${plU(best.buy)}</button>` : ''}
+        ${avg != null ? `<button type="button" class="small" data-p="${avg}">Moyenne 30 j : ${plU(round2(avg))}</button>` : ''}
       </div>` : ''}
+      ${bulk ? '<small class="muted" id="mk-unit"></small>' : ''}
       ${owned && !isEdit ? `<small class="muted">Vous en possédez ${fmt(owned.qty)} d'après votre inventaire.</small>` : ''}
       <label class="chk"><input type="checkbox" name="visible" ${init.visible ? 'checked' : ''}> Annonce visible (décochez pour la préparer sans la publier)</label>
       <div id="mk-order-err" class="notice bad" hidden></div>
@@ -671,10 +685,21 @@ function orderModal({ type, order = null, item = M.item }) {
         m.querySelectorAll('#mk-type [data-type]').forEach((x) => x.classList.toggle('on', x === o));
         m.querySelector('h2').textContent = tr(curType === 'sell' ? 'Mettre en vente' : 'Créer un ordre d\'achat');
       });
+      // Repères en prix unitaire : convertis en prix d'un échange.
+      const perOf = () => Math.max(1, Math.round(+f.per?.value || 1));
+      const showUnit = () => {
+        const u = m.querySelector('#mk-unit');
+        if (u) u.textContent = perOf() > 1 && +f.p.value > 0 ? tr(`Soit ${fmtU(round2(+f.p.value / perOf()))} pl l'unité.`) : '';
+      };
       m.querySelector('.mk-hints')?.addEventListener('click', (e) => {
         const b = e.target.closest('[data-p]');
-        if (b) f.p.value = b.dataset.p;
+        if (!b) return;
+        f.p.value = Math.max(1, Math.round(+b.dataset.p * perOf()));
+        showUnit();
       });
+      f.p.addEventListener('input', showUnit);
+      f.per?.addEventListener('input', showUnit);
+      showUnit();
       f.p.focus();
       f.p.select();
       f.addEventListener('submit', async (e) => {
@@ -684,6 +709,7 @@ function orderModal({ type, order = null, item = M.item }) {
         btn.disabled = true;
         err.hidden = true;
         const data = { platinum: +f.p.value, quantity: +f.q.value, visible: f.visible.checked };
+        if (f.per) data.perTrade = perOf();
         if (f.rank) data.rank = +f.rank.value;
         if (f.sub) data.subtype = f.sub.value;
         try {
@@ -764,14 +790,14 @@ async function drawMine() {
           const it = M.byId.get(o.itemId);
           const pr = priceFor(o);
           const low = pr && !pr.error && !pr.missing ? pr.minSell : null;
-          const flag = low != null && M.mineTab === 'sell' ? (o.p > low ? 'bad' : 'good') : '';
+          const flag = low != null && M.mineTab === 'sell' ? (unit(o) > low ? 'bad' : 'good') : '';
           const variant = [o.rank != null && it?.maxRank != null ? `rang ${o.rank}` : '', o.sub && it?.subtypes?.length > 1 ? subLabel(o.sub) : ''].filter(Boolean).join(' · ');
           return `<tr>
             <td>${it ? `<a class="name-cell" href="#/marche/objet/${esc(it.slug)}">${img(it)}<span translate="no">${esc(nameOf(it))}</span></a>` : esc(o.itemId)}</td>
-            <td class="num"><strong>${fmt(o.p)}</strong> pl</td>
+            <td class="num"><strong>${fmtU(unit(o))}</strong> pl${lotLine(o)}</td>
             <td class="num">${fmt(o.q)}</td>
             <td>${esc(variant)}</td>
-            <td class="num ${flag}" title="${flag === 'bad' ? esc(tr('Un autre joueur vend moins cher')) : ''}">${low != null ? pl(low) : pr ? '—' : ''}</td>
+            <td class="num ${flag}" title="${flag === 'bad' ? esc(tr('Un autre joueur vend moins cher')) : ''}">${low != null ? plU(low) : pr ? '—' : ''}</td>
             <td><input type="checkbox" data-vis="${esc(o.id)}" ${o.visible ? 'checked' : ''} title="Visible sur warframe.market"></td>
             <td class="mk-actions">
               <button class="small" data-edit="${esc(o.id)}">Modifier</button>
@@ -839,8 +865,9 @@ async function drawMine() {
       if (!o) return;
       cl.disabled = true;
       try {
-        await api.marketCloseOrder(o.id, 1);
-        toast(o.q > 1 ? `Échange noté : il reste ${o.q - 1} à l'annonce.` : 'Échange noté : annonce terminée.');
+        const n = Math.min(o.q, o.per || 1); // un échange = un lot
+        await api.marketCloseOrder(o.id, n);
+        toast(o.q > n ? `Échange noté : il reste ${o.q - n} à l'annonce.` : 'Échange noté : annonce terminée.');
         M.mine = null;
       } catch (err) {
         toast(err.message, 'bad');

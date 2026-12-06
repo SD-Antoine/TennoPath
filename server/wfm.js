@@ -95,6 +95,7 @@ export async function marketCatalog() {
       fr: it.i18n.fr?.name || it.i18n.en.name,
       tags: it.tags || [],
       maxRank: it.maxRank ?? null,
+      bulk: !!it.bulkTradable, // vendable par lots (quantité par échange)
       subtypes: it.subtypes || null,
       ducats: it.ducats ?? null,
       vaulted: it.vaulted ?? null,
@@ -111,9 +112,10 @@ export function slimOrder(o) {
   return {
     id: o.id,
     type: o.type,
-    p: o.platinum,
+    p: o.platinum, // prix d'un échange (d'un lot de « per » objets)
     q: o.quantity,
     per: o.perTrade ?? null,
+    u: Math.round((o.platinum / Math.max(1, o.perTrade || 1)) * 100) / 100, // prix unitaire
     rank: o.rank ?? null,
     sub: o.subtype ?? null,
     visible: o.visible !== false,

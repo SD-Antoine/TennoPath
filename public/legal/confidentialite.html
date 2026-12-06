@@ -17,7 +17,8 @@
 <ul>
   <li>votre identifiant de compte Warframe (24 caractères) et le profil public correspondant (pseudo, rang de maîtrise, statistiques, progression) ;</li>
   <li>votre inventaire, si vous le synchronisez depuis le jeu (méthode 2) ;</li>
-  <li>vos builds, votre liste « À faire », vos réglages, votre thème et les images que vous choisissez (emblème, arrière-plan) ;</li>
+  <li>vos builds, vos arsenaux simulés, votre liste « À faire », votre routine, vos réglages (dont la disposition du tableau de bord), votre thème et les images que vous choisissez (emblème, arrière-plan) ;</li>
+  <li>pour le suivi de la routine : la liste des missions de la carte réussies pendant que l'application tourne (nœud, type de mission, date), gardée 15 jours ;</li>
   <li>un cache des données publiques du jeu, des prix de warframe.market et des icônes ;</li>
   <li>si vous connectez votre compte warframe.market (page Marché) : la clé de session fournie par warframe.market, chiffrée par Windows pour votre seule session Windows (fichier <code>user/wfm-session.json</code>), et un identifiant d'appareil aléatoire. Votre adresse e-mail et votre mot de passe warframe.market ne sont jamais enregistrés ;</li>
   <li>si le suivi des reliques est actif : l'historique des reliques (objets proposés à l'escouade, objets obtenus, reliques ouvertes, mission et date) ;</li>
@@ -32,6 +33,7 @@
   <thead><tr><th>Service</th><th>Ce qui est envoyé</th><th>Pourquoi</th></tr></thead>
   <tbody>
     <tr><td>Digital Extremes (api.warframe.com)</td><td>Votre identifiant de compte</td><td>Charger votre profil public (méthode 1)</td></tr>
+    <tr><td>Digital Extremes (api.warframe.com)</td><td>Aucune donnée personnelle</td><td>Lire l'état du monde public du jeu (marchands, sortie, chasse à l'Archonte, Nightwave, événements) pour le tableau de bord, la routine et la page Boutiques</td></tr>
     <tr><td>Digital Extremes (api.warframe.com, mobile.warframe.com)</td><td>Votre identifiant de compte et le jeton de session du jeu</td><td>Télécharger votre inventaire (méthode 2, avec votre autorisation)</td></tr>
     <tr><td>warframe.market (api.warframe.market)</td><td>Le nom des objets dont vous consultez le prix ou les annonces</td><td>Afficher les prix, les annonces et les ventes récentes</td></tr>
     <tr><td>warframe.market (api.warframe.market, warframe.market)</td><td>Si vous connectez votre compte : votre adresse e-mail et votre mot de passe (une seule fois, à la connexion), puis la clé de session, vos annonces et votre statut</td><td>Gérer vos annonces (création, modification, suppression) et votre statut affiché (en jeu, en ligne, invisible), avec votre compte</td></tr>

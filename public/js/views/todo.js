@@ -1,4 +1,4 @@
-// Page « À faire ».
+// Onglet « À faire » de la page Missions.
 // Objectifs détaillés (objet à fabriquer) : maîtrise, quête(s) à faire, puis schémas obtenus ou à
 // obtenir avec les matériaux nécessaires pour chacun. L'icône d'œil de chaque partie choisit ce
 // qui s'affiche sur l'overlay en jeu. Objectifs simples : objet en quantité, quête, valeur, libre.
@@ -50,7 +50,8 @@ async function load(el) {
     toast(e.message, 'bad');
     data = { todos: [], stats: {} };
   }
-  if (location.hash.startsWith('#/todo')) draw(el);
+  // Toujours affiché (pas encore remplacé par une autre page ou un autre onglet) ?
+  if (el.isConnected) draw(el);
 }
 
 const byId = (id) => data?.todos.find((t) => t.id === id) || null;
@@ -59,13 +60,13 @@ const byId = (id) => data?.todos.find((t) => t.id === id) || null;
 const raw = (t) => ({ id: t.id, type: t.type, ref: t.ref, label: t.label, target: t.target, manualDone: t.manualDone, createdAt: t.createdAt, ov: t.ov });
 
 // --- Liste de gauche ---------------------------------------------------------
-function progOf(t) {
+export function progOf(t) {
   if (t.type === 'goal') return t.unavailable ? null : t.pct;
   if (t.type === 'item' || t.type === 'stat') return t.cur == null ? null : Math.min(1, t.cur / t.target);
   return t.done ? 1 : 0;
 }
 
-function subOf(t) {
+export function subOf(t) {
   if (t.type === 'goal') {
     if (t.unavailable) return 'recette inconnue';
     if (t.owned) return 'déjà possédé';
@@ -166,7 +167,7 @@ function stepText(s) {
 
 function matHtml(m, t) {
   // Composants : leur propre schéma est détaillé plus bas (pas de lien « où farmer »).
-  const farm = m.en && m.en !== '@credits' && !m.ok && !m.comp ? `<a class="gm-farm" href="#/farm/${encodeURIComponent(m.en)}" title="Où farmer : ${esc(m.name)}">où farmer</a>` : '';
+  const farm = m.en && m.en !== '@credits' && !m.ok && !m.comp ? `<a class="gm-farm" href="#/missions/trouver/${encodeURIComponent(m.en)}" title="Où farmer : ${esc(m.name)}">où farmer</a>` : '';
   const img = m.uid === '@credits' ? '<img class="thumb xs" src="/api/icon?n=credits" alt="">' : thumb(m.img || (m.comp ? t.img : null), 'xs');
   const goal = m.goal && !m.ok && !data.todos.some((x) => x.type === 'goal' && x.ref === m.goal) ? `<button class="small ghost" data-addgoal="${esc(m.goal)}" data-name="${esc(m.name)}" title="Suivre cet objet comme un objectif à part">${ic('plus')} objectif</button>` : '';
   const total = m.total ? `<small class="${m.short ? 'bad' : 'muted'}" title="Ce matériau sert aussi à d'autres schémas de l'objectif">${fmt(m.total)} au total${m.short ? ' : il en manque' : ''}</small>` : '';
@@ -257,7 +258,7 @@ function goalHtml(t) {
 
 // --- Détail d'un objectif simple ------------------------------------------------
 function simpleHtml(t) {
-  const STAT_FARM = { '@credits': '@credits', '@endo': 'Endo' };
+  const STAT_FARM = { '@endo': 'Endo' };
   const farmKey = t.done ? null : t.type === 'item' ? t.en : t.type === 'stat' ? STAT_FARM[t.ref] : null;
   let body;
   if (t.type === 'item' || t.type === 'stat') {
@@ -276,7 +277,7 @@ function simpleHtml(t) {
     </div>
     ${body}
     <div class="row">
-      ${farmKey ? `<a class="btn small" href="#/farm/${encodeURIComponent(farmKey)}">Où farmer</a>` : ''}
+      ${farmKey ? `<a class="btn small" href="#/missions/trouver/${encodeURIComponent(farmKey)}">Où farmer</a>` : ''}
       ${t.type === 'custom' ? `<button class="small" data-act="toggle">${t.manualDone ? 'Rouvrir' : '✓ Fait'}</button>` : ''}
       ${t.type === 'item' || t.type === 'stat' ? '<button class="small" data-act="edit">Modifier la quantité</button>' : ''}
       <span class="grow"></span>
@@ -293,10 +294,6 @@ function draw(el) {
   const sel = byId(ui.sel);
   const done = list.filter((t) => t.done).length;
   el.innerHTML = `
-    <div class="page-head">
-      <div><h1>À faire</h1><p>Choisissez un objet à obtenir : maîtrise requise, quêtes à faire, puis chaque schéma avec ses matériaux. La progression suit chaque synchronisation de l'inventaire.</p></div>
-      <div class="row"><a class="btn" href="#/parametres/overlays">Synchro auto & overlays</a></div>
-    </div>
     <div class="af">
       <aside class="af-side">
         <div class="card">

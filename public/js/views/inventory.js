@@ -178,9 +178,9 @@ function drawTable(el) {
     const avg = avgPrice(r);
     const val = rowValue(r);
     const n = salesCount(r);
-    const lowTip = pr && !pr.missing ? `Meilleure offre d'achat : ${pr.maxBuy ?? '—'} pl` : '';
+    const lowTip = pr && !pr.missing ? `Meilleure offre d'achat : ${pr.maxBuy != null ? fmt(pr.maxBuy, pr.maxBuy < 10 ? 2 : 0) : '—'} pl` : '';
     const pending = '<small class="muted">…</small>';
-    const lowCell = !r.slug ? '<small class="muted">non échangeable</small>' : low != null ? fmt(low) + ' pl' : pr?.missing || (pr && !pr.error) ? '<small class="muted">aucun vendeur</small>' : pending;
+    const lowCell = !r.slug ? '<small class="muted">non échangeable</small>' : low != null ? fmt(low, low < 10 ? 2 : 0) + ' pl' : pr?.missing || (pr && !pr.error) ? '<small class="muted">aucun vendeur</small>' : pending;
     const avgCell = !r.slug ? '' : avg != null ? fmt(avg, avg < 10 ? 1 : 0) + ' pl' : pr?.avg30 ? '<small class="muted">aucune vente</small>' : pr?.missing ? '' : pending;
     return `<tr>
       <td>${nameCell(r)}</td>

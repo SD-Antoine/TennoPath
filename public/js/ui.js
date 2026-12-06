@@ -28,6 +28,16 @@ export function duration(min) {
   if (h < 48) return fmt(h, 1) + ' h';
   return fmt(h / 24, 1) + (lang() === 'en' ? ' d' : ' j');
 }
+// Compte à rebours jusqu'à une date (millisecondes) : « 2 j 4 h », « 5 h 07 », « 12 min ».
+export function countdown(until, now = Date.now()) {
+  if (until == null || !Number.isFinite(until)) return '—';
+  const m = Math.max(0, Math.round((until - now) / 60000));
+  const d = Math.floor(m / 1440);
+  const h = Math.floor((m % 1440) / 60);
+  if (d) return `${d} ${lang() === 'en' ? 'd' : 'j'} ${h} h`;
+  if (h) return `${h} h ${String(m % 60).padStart(2, '0')}`;
+  return `${m} min`;
+}
 export function seconds(s) {
   if (!Number.isFinite(s)) return '∞';
   if (s < 1) return fmt(s * 1000) + ' ms';
