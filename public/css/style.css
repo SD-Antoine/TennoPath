@@ -26,8 +26,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 /* Pas de barre de défilement visible (le défilement à la molette, au clavier et au doigt reste possible). */
-html, body, .sidebar, .modal { scrollbar-width: none; }
-html::-webkit-scrollbar, body::-webkit-scrollbar, .sidebar::-webkit-scrollbar, .modal::-webkit-scrollbar { display: none; }
+html, body, .sidebar, .modal, .drawer { scrollbar-width: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, .sidebar::-webkit-scrollbar, .modal::-webkit-scrollbar, .drawer::-webkit-scrollbar { display: none; }
 body {
   background: var(--bg-fill);
   background-attachment: fixed;
@@ -125,6 +125,8 @@ button.primary, .btn.primary { background: var(--accent-fill); color: var(--on-a
 button.ghost { background: transparent; }
 button.small, .btn.small { padding: 3px 8px; font-size: 12px; }
 button:disabled { opacity: .5; cursor: default; }
+/* Un bouton masqué (attribut hidden) le reste malgré son affichage en ligne ci-dessus. */
+button[hidden], .btn[hidden] { display: none; }
 input, select, textarea {
   font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
   border-radius: 8px; padding: 7px 10px; min-width: 0;
@@ -151,13 +153,52 @@ tr.clickable { cursor: pointer; }
 .tag-list { display: flex; flex-wrap: wrap; gap: 4px; }
 /* Index des missions : les récompenses passent à la ligne plutôt que d'élargir le tableau. */
 .m-index td .chip { white-space: normal; border-radius: 8px; }
+.m-index tr.sel { background: var(--accent-soft-fill); }
+.m-index tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Récompenses : une ligne par rotation (la plus probable, ou l'objet cherché). */
+.m-rot { display: flex; align-items: baseline; gap: 6px; max-width: 300px; font-size: 12.5px; line-height: 1.55; white-space: nowrap; }
+.m-rot b { flex: none; width: 12px; color: var(--muted); font-size: 11px; }
+.m-rot .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.m-rot .pc { flex: none; font-variant-numeric: tabular-nums; }
+.m-rot.hit .lbl { background: var(--accent-soft); color: var(--accent); border-radius: 6px; padding: 0 6px; }
+tr.hit td { background: var(--accent-soft); color: var(--accent); }
+/* Filtres actifs au-dessus du tableau, chacun retirable. */
+.m-bar { gap: 8px; margin-bottom: 8px; }
+.fchip { border: 1px solid transparent; font: inherit; font-size: 12px; cursor: pointer; }
+.fchip:hover { border-color: var(--accent); }
+/* Recherche d'un objet : en-tête sur une ligne, sources côte à côte. */
+.find-card { margin-bottom: 14px; }
+.find-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.find-head h2 { margin: 0; flex: 1 1 auto; }
+.find-search { flex: 0 1 380px; min-width: 220px; }
+.find-search input { width: 100%; }
+.find-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px 22px; margin-top: 12px; }
+.find-sec h3 { margin-bottom: 4px; }
+.find-sec h3 small { font-weight: 500; letter-spacing: 0; }
+.find-note { margin: 0 0 4px; }
+table.mini td { padding: 3px 4px; font-size: 12.5px; }
+table.mini td.num { white-space: nowrap; }
+.find-sec details { margin-top: 4px; }
+.find-sec summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+.find-sec details[open] summary { margin-bottom: 4px; }
+/* Panneau latéral (détail d'un nœud), par-dessus le tableau qui garde toute la largeur. */
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; width: min(460px, 100vw); overflow: auto; padding: 16px 18px 24px; background: var(--bg-2); border-left: 1px solid var(--line); box-shadow: -10px 0 30px rgba(0, 0, 0, .3); animation: drawer-in .16s ease-out; }
+.drawer[hidden] { display: none; }
+.drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.drawer-head h2 { margin: 0; }
+@keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
 .thumb { width: 30px; height: 30px; object-fit: contain; border-radius: 6px; background: var(--bg-3); flex: none; }
 .thumb.lg { width: 64px; height: 64px; }
 .name-cell { display: flex; align-items: center; gap: 8px; }
 
-.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
-.tabs button { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 12px; color: var(--muted); }
-.tabs button.active { color: var(--accent); border-bottom-color: var(--accent); }
+/* Onglets : une barre en relief ; l'onglet actif est plein (couleur principale et son texte),
+   lisible quels que soient le thème et l'image d'arrière-plan. */
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; width: fit-content; max-width: 100%; padding: 4px; margin-bottom: 12px; background: var(--card-fill); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.tabs button { border: none; border-radius: 7px; background: none; padding: 6px 14px; color: var(--text); }
+.tabs button:not(.active):hover { background: var(--bg-3); }
+.tabs button.active { background: var(--accent-fill); color: var(--on-accent); font-weight: 600; }
+.tabs button.active .count { background: rgba(0, 0, 0, .18); color: inherit; }
 .tabs .count { font-size: 11px; background: var(--chip); border-radius: 999px; padding: 0 6px; color: var(--muted); }
 
 .progress { height: 8px; background: var(--bg-3); border-radius: 999px; overflow: hidden; }

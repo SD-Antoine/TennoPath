@@ -73,7 +73,7 @@ const TRANSFORM = {
 const MAX_AGE_MS = 3 * 24 * 3600 * 1000;
 // Un fichier par langue : passer de l'une à l'autre ne reconstruit rien s'il est récent.
 const bundleFile = () => path.join(DATA_DIR, LANG === 'fr' ? 'bundle.json' : `bundle.${LANG}.json`);
-const BUNDLE_VERSION = 21;
+const BUNDLE_VERSION = 23;
 
 export const dataState = {
   status: 'idle',
@@ -805,7 +805,8 @@ function planetResources(misc, resources, T) {
   const res = [];
   const seen = new Set();
   for (const r of [...misc, ...resources]) {
-    const loc = (r.description || '').match(/Locations?:?\s*([^\n]+)/i)?.[1];
+    // Éris s'appelle « Eris Mortem » dans les descriptions récentes (Neurodes, Oxium, Plastides…).
+    const loc = (r.description || '').match(/Locations?:?\s*([^\n]+)/i)?.[1]?.replace(/\bEris Mortem\b/gi, 'Eris');
     if (!loc || seen.has(r.name)) continue;
     const planets = PLANETS.filter((p) => new RegExp(`\\b${p}\\b`, 'i').test(loc));
     if (!planets.length) continue;
@@ -836,17 +837,42 @@ function parseRewardList(list, T) {
   return (list || []).map((x) => ({ item: x.itemName, l: T.drop(x.itemName), chance: x.chance, rarity: x.rarity }));
 }
 
+// Noms de planète des tables de drop qui diffèrent de solNodes : Éris est devenue « Eris Mortem »
+// en jeu, les nœuds Railjack du Voile sont sur « Veil » dans solNodes.
+const DROP_PLANET = { 'Eris Mortem': 'Eris' };
+const REWARD_PLANET = { ...DROP_PLANET, 'Veil Proxima': 'Veil' };
+
 function buildNodes(raw, planetRes, T) {
   const nodeMeta = new Map((raw.Node || []).map((n) => [n.uniqueName, n]));
+  // Récompenses par « planète/nœud » de solNodes, casse ignorée (« Kala-Azar », « StöFler »).
+  const rewardsOf = new Map();
+  for (const [p, list] of Object.entries(raw.missionRewards?.missionRewards || {})) {
+    for (const [n, v] of Object.entries(list || {})) {
+      rewardsOf.set(`${p}/${n}`.toLowerCase(), v);
+      if (REWARD_PLANET[p]) rewardsOf.set(`${REWARD_PLANET[p]}/${n}`.toLowerCase(), v);
+    }
+  }
+  // Types de mission de la carte classique : ceux des nœuds de l'export officiel (Node.json).
+  const official = nodeMeta.size > 100;
+  const regularTypes = new Set();
+  for (const [id, sn] of Object.entries(raw.solNodes || {})) if (nodeMeta.has(id) && sn.type) regularTypes.add(sn.type);
   const nodes = [];
   for (const [id, sn] of Object.entries(raw.solNodes || {})) {
     const m = String(sn.value || '').match(/^(.*) \(([^)]*)\)$/);
     if (!m) continue;
-    const [, name, planet] = m;
+    const [, name, solPlanet] = m;
+    // Nœuds Railjack : régions Proxima (« Earth Proxima »…), à part de la carte des planètes.
+    const railjack = /^CrewBattleNode/.test(id);
+    const planet = railjack ? `${solPlanet} Proxima` : solPlanet;
     const meta = nodeMeta.get(id);
-    const mr = raw.missionRewards?.missionRewards?.[planet]?.[name];
+    const mr = rewardsOf.get(`${solPlanet}/${name}`.toLowerCase());
     const type = sn.type || mr?.gameMode || null;
     if (!type || /relay/i.test(type)) continue;
+    // Hors de la carte actuelle : nœuds retirés du jeu, que solNodes garde (souvent avec le type
+    // « Ancient Retribution ») alors que l'export officiel ne les a plus et qu'aucun joueur ne les
+    // termine, et doublons de nœuds d'événement. Les nœuds à part (Railjack, Ascension,
+    // Netracells…) ne sont pas dans l'export officiel : on les garde.
+    if (!meta && !railjack && (/^Ancient Retribution$/i.test(type) || /^EventNode/i.test(id) || (official && regularTypes.has(type)))) continue;
     let rewards = null;
     if (mr?.rewards) {
       rewards = Array.isArray(mr.rewards)
@@ -1150,7 +1176,7 @@ function parsePlace(place) {
   const clean = String(place).replace(/<\/?b>/g, '');
   // "Mercury/Apollodorus (Survival), Rotation A"
   let m = clean.match(/^([^/]+)\/(.+?) \(([^)]+)\)(?:, Rotation ([A-C]))?$/);
-  if (m) return { kind: 'mission', planet: m[1], node: m[2], type: m[3], rotation: m[4] || null, label: clean };
+  if (m) return { kind: 'mission', planet: DROP_PLANET[m[1]] || m[1], node: m[2], type: m[3], rotation: m[4] || null, label: clean };
   m = clean.match(/^(.+?) Relic(?: \((Intact|Exceptional|Flawless|Radiant)\))?$/);
   if (m) return { kind: 'relic', relic: m[1] + ' Relic', refinement: m[2] || 'Intact', label: clean };
   if (/bount|cetus|solaris|deimos|zariman|entrati|cavia|hex|höllvania|duviri/i.test(clean)) return { kind: 'bounty', label: clean };
@@ -1172,7 +1198,9 @@ function buildDropIndex(raw) {
     const p = parsePlace(d.place);
     if (p.kind === 'mission') p.nodeL = nodeL.get(p.node) || p.node;
     if (p.kind === 'relic') p.relicL = T.drop(p.relic);
-    byItem.get(key).push({ ...p, chance: d.chance, rarity: d.rarity, qty });
+    // Les chances des ennemis arrivent en texte (« 25.29 »), parfois « NaN ».
+    const chance = Number(d.chance);
+    byItem.get(key).push({ ...p, chance: Number.isFinite(chance) ? chance : null, rarity: d.rarity, qty });
   }
   // Composants primes -> reliques (chances Intact et Radiant)
   const relicsFor = new Map();

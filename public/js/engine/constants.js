@@ -189,13 +189,16 @@ export const missionFR = (t) => {
 export const PLANETS = [
   'Mercury', 'Venus', 'Earth', 'Lua', 'Mars', 'Phobos', 'Deimos', 'Ceres', 'Jupiter', 'Europa',
   'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Sedna', 'Eris', 'Void', 'Kuva Fortress', 'Zariman',
-  'Duviri', 'Höllvania', 'Veil Proxima', 'Sanctuary', 'Dark Refractory',
+  'Duviri', 'Höllvania', 'Earth Proxima', 'Venus Proxima', 'Saturn Proxima', 'Neptune Proxima',
+  'Pluto Proxima', 'Veil Proxima', 'Sanctuary', 'Dark Refractory',
 ];
 export const PLANETS_FR = {
   Mercury: 'Mercure', Venus: 'Vénus', Earth: 'Terre', Lua: 'Lua', Mars: 'Mars', Phobos: 'Phobos',
   Deimos: 'Deimos', Ceres: 'Cérès', Jupiter: 'Jupiter', Europa: 'Europe', Saturn: 'Saturne',
   Uranus: 'Uranus', Neptune: 'Neptune', Pluto: 'Pluton', Sedna: 'Sedna', Eris: 'Éris', Void: 'Néant',
   'Kuva Fortress': 'Forteresse Kuva', Zariman: 'Zariman', Duviri: 'Duviri', Höllvania: 'Höllvania',
+  'Earth Proxima': 'Proxima de la Terre', 'Venus Proxima': 'Proxima de Vénus', 'Saturn Proxima': 'Proxima de Saturne',
+  'Neptune Proxima': 'Proxima de Neptune', 'Pluto Proxima': 'Proxima de Pluton',
   'Veil Proxima': 'Proxima du Voile', Sanctuary: 'Sanctuaire', 'Dark Refractory': 'Réfractaire sombre',
 };
 export const planetFR = (p) => (EN() ? p : PLANETS_FR[p]) || p || '—';

@@ -168,12 +168,12 @@ function sourceOf(uid, ctx) {
     // « Vox Solaris, Agent » : offrande d'un syndicat, à partir d'un rang de réputation
     const syn = String(best.label).match(/^([^,/]+), ([^,]+)$/);
     const label = syn && !/Rotation|Bounty/i.test(best.label) ? `${syn[1]} (rang ${syn[2]})` : placeFR(best.label);
-    src.text = `${label}${best.chance < 100 ? ' · ' + pctTxt(best.chance) : ''}`;
+    src.text = `${label}${best.chance != null && best.chance < 100 ? ' · ' + pctTxt(best.chance) : ''}`;
     src.short = /Bounty/i.test(best.label) ? 'contrat' : syn ? syn[1] : label;
   } else if (other.length) {
     const best = other.slice().sort((a, b) => b.chance - a.chance)[0];
     src.kind = 'other';
-    src.text = `${placeFR(best.label)}${best.chance < 100 ? ' · ' + pctTxt(best.chance) : ''}`;
+    src.text = `${placeFR(best.label)}${best.chance != null && best.chance < 100 ? ' · ' + pctTxt(best.chance) : ''}`;
     src.short = placeFR(best.label).replace(/ · rot\. [A-C]$/, '');
   } else {
     src.kind = 'unknown';
